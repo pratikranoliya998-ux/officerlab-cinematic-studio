@@ -1004,6 +1004,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     <h2 style="margin-bottom:8px">Presentation slides</h2>
     <div class="slide-top"><input id="slidesInput" type="file" accept="application/pdf,image/*" multiple><span class="small">PDF in HD · Images supported · PPT/PPTX: export to PDF first</span></div>
     <div class="slide-nav"><span id="slideCount" class="slide-count">No slides loaded</span><button id="clearSlides" disabled>Clear slides</button></div>
+    <div class="slide-animation-options" style="margin-top:8px">
+      <label class="check"><input id="verticalScrollNavigationEnabled" type="checkbox"> Vertical scroll navigation</label>
+      <span class="progress-note">When enabled, scroll down over the presentation to move from top to bottom through the slides; scroll up to return. Works with the mouse wheel and touchpad, including fullscreen.</span>
+    </div>
     <div class="slide-mode-row">
       <label for="slideDisplayMode">Slide display mode</label>
       <select id="slideDisplayMode" aria-describedby="slideDisplayHint">
@@ -1135,7 +1139,7 @@ const muteBtn=$('muteBtn'),meterFill=$('meterFill'),micStatus=$('micStatus'),bad
 const micTestStart=$('micTestStart'),micTestStop=$('micTestStop'),micTestCountdown=$('micTestCountdown'),micTestStatus=$('micTestStatus'),micTestPlayback=$('micTestPlayback');
 let micTestRecorder=null,micTestChunks=[],micTestTimer=null;
 
-const slidesInput=$('slidesInput'),slideDisplayMode=$('slideDisplayMode'),slideTransitionsEnabled=$('slideTransitionsEnabled'),slideTransitionType=$('slideTransitionType'),slideMotionEnabled=$('slideMotionEnabled'),slideContinuousEnabled=$('slideContinuousEnabled'),slideContinuousInterval=$('slideContinuousInterval'),slideContinuousLoop=$('slideContinuousLoop'),slideContinuousStatus=$('slideContinuousStatus'),progressBarEnabled=$('progressBarEnabled'),progressDurationMinutes=$('progressDurationMinutes'),progressBarHint=$('progressBarHint'),prevSlide=$('prevSlide'),nextSlide=$('nextSlide'),slideCount=$('slideCount'),clearSlides=$('clearSlides'),slideJump=$('slideJump'),slideTotal=$('slideTotal'),goSlide=$('goSlide');
+const slidesInput=$('slidesInput'),verticalScrollNavigationEnabled=$('verticalScrollNavigationEnabled'),slideDisplayMode=$('slideDisplayMode'),slideTransitionsEnabled=$('slideTransitionsEnabled'),slideTransitionType=$('slideTransitionType'),slideMotionEnabled=$('slideMotionEnabled'),slideContinuousEnabled=$('slideContinuousEnabled'),slideContinuousInterval=$('slideContinuousInterval'),slideContinuousLoop=$('slideContinuousLoop'),slideContinuousStatus=$('slideContinuousStatus'),progressBarEnabled=$('progressBarEnabled'),progressDurationMinutes=$('progressDurationMinutes'),progressBarHint=$('progressBarHint'),prevSlide=$('prevSlide'),nextSlide=$('nextSlide'),slideCount=$('slideCount'),clearSlides=$('clearSlides'),slideJump=$('slideJump'),slideTotal=$('slideTotal'),goSlide=$('goSlide');
 const motionGraphicInput=$('motionGraphicInput'),motionGraphicSelect=$('motionGraphicSelect'),motionGraphicEnabled=$('motionGraphicEnabled'),motionGraphicPosition=$('motionGraphicPosition'),motionGraphicSize=$('motionGraphicSize'),motionGraphicSizeVal=$('motionGraphicSizeVal'),motionGraphicOpacity=$('motionGraphicOpacity'),motionGraphicOpacityVal=$('motionGraphicOpacityVal'),motionGraphicStatus=$('motionGraphicStatus'),clearMotionGraphics=$('clearMotionGraphics');
 const motionGraphicStartAt=$('motionGraphicStartAt'),motionGraphicDuration=$('motionGraphicDuration'),motionGraphicPreviewAt=$('motionGraphicPreviewAt'),motionGraphicTimingHint=$('motionGraphicTimingHint');const motionGraphicList=$('motionGraphicList'),motionGraphicCount=$('motionGraphicCount');
 try{
@@ -1178,6 +1182,7 @@ let audioContext=null,audioDestination=null,micGain=null,screenGain=null,micAnal
 let layout='pip',pip={x:.77,y:.73},activeTool='pen',drawing=false,slides=[],slideIndex=0,pdfDoc=null,slideSource=null,slideUrls=[],presentationSavedOutputRatio=null;
 let motionGraphics=[],activeMotionGraphicIndex=-1,lastInkMidpoint=null;
 let slideLoadVersion=0,slideTransitionFromFrame=null,slideTransitionToFrame=null,slideTransitionStartedAt=0,slideMotionStartedAt=performance.now(),slideContinuousStartedAt=performance.now(),slideContinuousPending=false;
+let slideWheelAccumulator=0,slideWheelBusy=false,slideWheelUnlockTimer=null;
 let sessionId=null,chunkIndex=0,writeQueue=Promise.resolve(),localChunks=[],recording=false,paused=false,recordingStarting=false,stoppingRecording=false,startedAt=0,recordElapsedMs=0,recordSegmentStartedAt=0,testTimeout=null,outroStartedAt=0,outroTimer=null,legacyCaptureActive=false,legacyConverterReady=false;
 let saved=[],recoveryItems=[],activeMediaElement=null,mediaSessionReady=false;
 let teleprompterRAF=0,teleprompterLastFrame=0,lastInkPoint=null,lastInkPointerId=null,lowerThirdStartedAt=0,lowerThirdRecordingStartedAt=0;
@@ -2853,6 +2858,29 @@ slideAdjustToggle.onclick=()=>{
 slideAdjustReset.onclick=()=>{slideZoom.value='100';slideVertical.value='0';saveSlideAdjustments();};
 saveSlideAdjustments();
 prevSlide.onclick=()=>showSlide(slideIndex-1);nextSlide.onclick=()=>showSlide(slideIndex+1);
+verticalScrollNavigationEnabled.checked=localStorage.getItem('officerlab-vertical-scroll-navigation')==='1';
+verticalScrollNavigationEnabled.addEventListener('change',()=>{
+ slideWheelAccumulator=0;
+ try{localStorage.setItem('officerlab-vertical-scroll-navigation',verticalScrollNavigationEnabled.checked?'1':'0');}catch{}
+});
+stage.addEventListener('wheel',event=>{
+ if(!verticalScrollNavigationEnabled.checked||!slides.length)return;
+ if(event.target.closest('button,input,select,textarea,[contenteditable="true"]'))return;
+ if(Math.abs(event.deltaY)<Math.abs(event.deltaX))return;
+ event.preventDefault();
+ if(slideWheelBusy){slideWheelAccumulator=0;return;}
+ slideWheelAccumulator+=event.deltaY;
+ if(Math.abs(slideWheelAccumulator)<55)return;
+ const direction=slideWheelAccumulator>0?1:-1;
+ slideWheelAccumulator=0;
+ const target=slideIndex+direction;
+ if(target<0||target>=slides.length)return;
+ slideWheelBusy=true;
+ showSlide(target).catch(error=>showError('Could not move to the '+(direction>0?'next':'previous')+' slide: '+(error?.message||String(error)))).finally(()=>{
+  if(slideWheelUnlockTimer)clearTimeout(slideWheelUnlockTimer);
+  slideWheelUnlockTimer=setTimeout(()=>{slideWheelBusy=false;slideWheelUnlockTimer=null;},260);
+ });
+},{passive:false});
 clearSlides.onclick=()=>{slideLoadVersion++;clearSlideTransition();slidesInput.value='';slides=[];slideSource=null;pdfDoc=null;slideUrls.forEach(URL.revokeObjectURL);slideUrls=[];ink.clearRect(0,0,inkCanvas.width,inkCanvas.height);syncSlideControls();syncVisuals();};
 $('layoutButtons').querySelectorAll('[data-layout]').forEach(b=>b.onclick=()=>setLayout(b.dataset.layout));
 document.querySelectorAll('[data-position]').forEach(b=>b.onclick=()=>movePip(b.dataset.position));
