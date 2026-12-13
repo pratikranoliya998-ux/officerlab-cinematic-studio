@@ -851,6 +851,14 @@ select:focus,textarea:focus,input:focus-visible{border-color:#76b5ff;box-shadow:
 #brandSoundStatus{grid-column:1/-1;color:#91a3bb;font-size:10px;line-height:1.5}
 @media(max-width:650px){.brand-sound-controls{grid-template-columns:1fr 1fr}.brand-sound-controls>label{grid-column:1}.brand-sound-controls input[type=range]{grid-column:2;grid-row:1}#brandSoundPreview{grid-column:1/-1;width:100%;white-space:normal}}
 
+
+.brand-sound-controls{grid-template-columns:minmax(0,1fr) minmax(150px,1.15fr) auto}
+.brand-sound-style-label{grid-column:1/-1;font-size:11px;font-weight:750;color:#d7e5f7}
+#brandSoundStyle{grid-column:1/-1;width:100%;min-height:40px;padding:9px 12px;border:1px solid rgba(210,226,247,.22);border-radius:9px;color:#eef5ff;background:rgba(8,17,31,.82);font-size:12px}
+#brandSoundDescription{grid-column:1/-1;color:#e0bd7b;font-size:10px;line-height:1.45}
+#brandSoundStatus{grid-column:1/-1}
+@media(max-width:650px){.brand-sound-controls{grid-template-columns:1fr 1fr}#brandSoundStyle,.brand-sound-style-label,#brandSoundDescription,#brandSoundStatus{grid-column:1/-1}.brand-sound-controls>label[for=brandSoundVolume]{grid-column:1}.brand-sound-controls input[type=range]{grid-column:2;grid-row:auto}}
+
 </style>
 </head>
 <body>
@@ -1082,10 +1090,20 @@ select:focus,textarea:focus,input:focus-visible{border-color:#76b5ff;box-shadow:
       <div class="brand-sound-panel" id="brandSoundPanel">
         <label class="check"><input id="brandSoundEnabled" type="checkbox" checked> Add signature sound to intro &amp; outro</label>
         <div class="brand-sound-controls">
+          <label class="brand-sound-style-label" for="brandSoundStyle">Signature sound style</label>
+          <select id="brandSoundStyle" aria-label="Choose OfficerLab signature sound">
+            <option value="cinematic">01 · Cinematic Rise — premium, emotional</option>
+            <option value="piano">02 · Warm Piano — elegant, calm</option>
+            <option value="uplift">03 · Corporate Uplift — bright, confident</option>
+            <option value="tech">04 · Modern Tech — crisp, digital</option>
+            <option value="royal">05 · Royal Brass — bold, authoritative</option>
+            <option value="minimal">06 · Minimal Chime — soft, subtle</option>
+          </select>
           <label for="brandSoundVolume">Sound level <b id="brandSoundVolumeVal">32%</b></label>
           <input id="brandSoundVolume" type="range" min="0" max="100" step="1" value="32">
-          <button type="button" id="brandSoundPreview">♫ Preview OfficerLab signature sound</button>
-          <span id="brandSoundStatus" role="status" aria-live="polite">A soft, original cinematic chime plays with the opening and closing cards.</span>
+          <button type="button" id="brandSoundPreview">♫ Preview selected sound</button>
+          <span id="brandSoundDescription">Warm cinematic pad with a rising, premium bell motif.</span>
+          <span id="brandSoundStatus" role="status" aria-live="polite">Choose a style and preview it before recording.</span>
         </div>
       </div>
       <p class="brand-card-note">Cards use your Brand Kit logo, colours and font. The opening card plays at the start; the closing card plays after you press Stop. Both are included in the saved video.</p>
@@ -1271,7 +1289,7 @@ const lowerThirdAnimation=$('lowerThirdAnimation'),lowerThirdSize=$('lowerThirdS
 const brandAccent=$('brandAccent'),brandPanel=$('brandPanel'),brandFont=$('brandFont'),brandLogoFile=$('brandLogoFile'),brandLogoRemove=$('brandLogoRemove'),brandLogoStatus=$('brandLogoStatus');
 const watermarkEnabled=$('watermarkEnabled'),watermarkText=$('watermarkText'),watermarkPosition=$('watermarkPosition'),watermarkOpacity=$('watermarkOpacity'),watermarkOpacityValue=$('watermarkOpacityValue');
 const introCardEnabled=$('introCardEnabled'),introCardDuration=$('introCardDuration'),introCardTitle=$('introCardTitle'),introCardSubtitle=$('introCardSubtitle'),outroCardEnabled=$('outroCardEnabled'),outroCardDuration=$('outroCardDuration'),outroCardTitle=$('outroCardTitle'),outroCardSubtitle=$('outroCardSubtitle');
-const brandSoundEnabled=$('brandSoundEnabled'),brandSoundVolume=$('brandSoundVolume'),brandSoundVolumeVal=$('brandSoundVolumeVal'),brandSoundPreview=$('brandSoundPreview'),brandSoundStatus=$('brandSoundStatus');
+const brandSoundEnabled=$('brandSoundEnabled'),brandSoundStyle=$('brandSoundStyle'),brandSoundVolume=$('brandSoundVolume'),brandSoundVolumeVal=$('brandSoundVolumeVal'),brandSoundPreview=$('brandSoundPreview'),brandSoundDescription=$('brandSoundDescription'),brandSoundStatus=$('brandSoundStatus');
 let brandLogoDataUrl='',brandLogoImage=null,brandLogoVersion=0;
 const recList=$('recList'),empty=$('empty'),recoveryList=$('recoveryList');
 const dataSaver=$('dataSaver'),wifiOnlyDownloads=$('wifiOnlyDownloads');
@@ -1982,34 +2000,67 @@ async function createAudioGraph(){
  if(meterRAF)cancelAnimationFrame(meterRAF);drawMicMeter();
 }
 
-function scheduleOfficerLabSting(targetContext,destination,level,startAt){
- const master=targetContext.createGain(),volume=Math.max(0,Math.min(1,Number(level)||0))*.72;
+const OFFICERLAB_SOUND_PRESETS={
+ cinematic:{
+  label:'Cinematic Rise',description:'Warm cinematic pad with a rising, premium bell motif.',
+  pad:[196,246.94,293.66],notes:[[392,.08,.38,.14,'triangle'],[493.88,.34,.38,.14,'triangle'],[587.33,.60,.42,.15,'triangle'],[783.99,.88,.50,.13,'sine'],[987.77,1.16,.52,.12,'sine'],[1174.66,1.45,.56,.09,'sine'],[1567.98,1.7,.50,.035,'sine']]
+ },
+ piano:{
+  label:'Warm Piano',description:'Soft felt-piano style notes with a gentle, warm chord bed.',
+  pad:[130.81,164.81,196],notes:[[523.25,.08,.8,.12,'triangle'],[659.25,.38,.78,.105,'triangle'],[783.99,.70,.84,.11,'triangle'],[659.25,1.08,.72,.095,'triangle'],[587.33,1.42,.9,.085,'triangle'],[783.99,1.76,.95,.075,'triangle']]
+ },
+ uplift:{
+  label:'Corporate Uplift',description:'Bright major-key arpeggio with a confident, positive finish.',
+  pad:[174.61,220,261.63],notes:[[349.23,.05,.4,.12,'triangle'],[440,.28,.4,.12,'triangle'],[523.25,.51,.45,.13,'triangle'],[698.46,.77,.45,.12,'sine'],[880,1.02,.48,.12,'sine'],[1046.5,1.29,.56,.1,'sine'],[1318.51,1.58,.66,.075,'sine']]
+ },
+ tech:{
+  label:'Modern Tech',description:'Clean digital plucks with a sleek, modern technology feel.',
+  pad:[110,164.81,220],notes:[[659.25,.04,.18,.105,'square'],[987.77,.26,.18,.095,'triangle'],[783.99,.48,.2,.10,'square'],[1174.66,.72,.22,.095,'triangle'],[987.77,.98,.2,.085,'square'],[1318.51,1.22,.28,.09,'triangle'],[1567.98,1.52,.35,.07,'sine']]
+ },
+ royal:{
+  label:'Royal Brass',description:'Rich, brass-like synth chords with a steady, authoritative lift.',
+  pad:[98,146.83,196],notes:[[392,.08,.52,.12,'sawtooth'],[493.88,.08,.52,.10,'triangle'],[587.33,.08,.52,.09,'sawtooth'],[493.88,.55,.48,.12,'sawtooth'],[587.33,.55,.48,.10,'triangle'],[698.46,.55,.50,.09,'sawtooth'],[783.99,1.10,.78,.11,'triangle'],[987.77,1.10,.8,.08,'sine']]
+ },
+ minimal:{
+  label:'Minimal Chime',description:'Three delicate glassy notes for a very understated brand signature.',
+  pad:[],notes:[[783.99,.12,.85,.095,'sine'],[987.77,.62,.9,.085,'sine'],[1174.66,1.16,1.05,.075,'sine']]
+ }
+};
+function scheduleOfficerLabSting(targetContext,destination,level,startAt,style=brandSoundStyle.value){
+ const preset=OFFICERLAB_SOUND_PRESETS[style]||OFFICERLAB_SOUND_PRESETS.cinematic;
+ const master=targetContext.createGain(),volume=Math.max(0,Math.min(1,Number(level)||0))*.68;
  master.gain.setValueAtTime(volume,startAt);master.connect(destination);
- // Original G-major signature: warm pad, rising bell motif and a subtle cinematic air-swish.
- const notes=[
-  {f:196,t:0,d:1.62,g:.038,w:'sine'},{f:246.94,t:0,d:1.62,g:.03,w:'sine'},{f:293.66,t:0,d:1.62,g:.027,w:'sine'},
-  {f:392,t:.06,d:.36,g:.16,w:'triangle'},{f:493.88,t:.31,d:.37,g:.15,w:'triangle'},{f:587.33,t:.56,d:.4,g:.16,w:'triangle'},
-  {f:783.99,t:.82,d:.5,g:.14,w:'sine'},{f:987.77,t:1.08,d:.5,g:.12,w:'sine'},
-  {f:1174.66,t:1.35,d:.48,g:.09,w:'sine'},{f:1567.98,t:1.48,d:.38,g:.035,w:'sine'}
- ];
- notes.forEach(note=>{
-  const oscillator=targetContext.createOscillator(),envelope=targetContext.createGain();
-  oscillator.type=note.w;oscillator.frequency.setValueAtTime(note.f,startAt+note.t);
-  envelope.gain.setValueAtTime(.0001,startAt+note.t);
-  envelope.gain.linearRampToValueAtTime(note.g,startAt+note.t+.04);
-  envelope.gain.setValueAtTime(note.g,startAt+note.t+Math.max(.05,note.d-.16));
-  envelope.gain.exponentialRampToValueAtTime(.0001,startAt+note.t+note.d);
-  oscillator.connect(envelope);envelope.connect(master);
-  oscillator.start(startAt+note.t);oscillator.stop(startAt+note.t+note.d+.03);
+ preset.pad.forEach((frequency,index)=>{
+  const osc=targetContext.createOscillator(),gain=targetContext.createGain();
+  osc.type='sine';osc.frequency.setValueAtTime(frequency,startAt);
+  gain.gain.setValueAtTime(.0001,startAt);gain.gain.linearRampToValueAtTime(.035-index*.004,startAt+.28);
+  gain.gain.setValueAtTime(.035-index*.004,startAt+1.2);gain.gain.exponentialRampToValueAtTime(.0001,startAt+2.2);
+  osc.connect(gain);gain.connect(master);osc.start(startAt);osc.stop(startAt+2.25);
  });
- const length=Math.ceil(targetContext.sampleRate*.68),buffer=targetContext.createBuffer(1,length,targetContext.sampleRate),samples=buffer.getChannelData(0);
- for(let i=0;i<length;i++){const fade=1-i/length;samples[i]=(Math.random()*2-1)*fade;}
- const noise=targetContext.createBufferSource(),filter=targetContext.createBiquadFilter(),noiseGain=targetContext.createGain();
- noise.buffer=buffer;filter.type='lowpass';filter.frequency.setValueAtTime(650,startAt);filter.frequency.exponentialRampToValueAtTime(4200,startAt+.62);
- noiseGain.gain.setValueAtTime(.0001,startAt);noiseGain.gain.linearRampToValueAtTime(.035,startAt+.22);noiseGain.gain.exponentialRampToValueAtTime(.0001,startAt+.7);
- noise.connect(filter);filter.connect(noiseGain);noiseGain.connect(master);noise.start(startAt);noise.stop(startAt+.72);
- master.gain.setValueAtTime(volume,startAt+1.35);
- master.gain.linearRampToValueAtTime(.0001,startAt+1.92);
+ preset.notes.forEach(note=>{
+  const [frequency,offset,duration,peak,wave]=note;
+  const osc=targetContext.createOscillator(),gain=targetContext.createGain(),when=startAt+offset;
+  osc.type=wave;osc.frequency.setValueAtTime(frequency,when);
+  if(wave==='sawtooth'||wave==='square'){
+   const filter=targetContext.createBiquadFilter();filter.type='lowpass';filter.frequency.setValueAtTime(style==='royal'?1150:2300,when);
+   osc.connect(filter);filter.connect(gain);
+  }else osc.connect(gain);
+  gain.gain.setValueAtTime(.0001,when);gain.gain.linearRampToValueAtTime(peak,when+.025);
+  gain.gain.setValueAtTime(peak,when+Math.max(.04,duration*.58));
+  gain.gain.exponentialRampToValueAtTime(.0001,when+duration);
+  gain.connect(master);osc.start(when);osc.stop(when+duration+.03);
+ });
+ // A soft filtered air-swish, only on the cinematic and corporate styles.
+ if(style==='cinematic'||style==='uplift'||style==='royal'){
+  const length=Math.ceil(targetContext.sampleRate*.55),buffer=targetContext.createBuffer(1,length,targetContext.sampleRate),data=buffer.getChannelData(0);
+  for(let i=0;i<length;i++)data[i]=(Math.random()*2-1)*(1-i/length);
+  const noise=targetContext.createBufferSource(),filter=targetContext.createBiquadFilter(),gain=targetContext.createGain();
+  noise.buffer=buffer;filter.type='lowpass';filter.frequency.setValueAtTime(500,startAt);filter.frequency.exponentialRampToValueAtTime(style==='royal'?1800:3200,startAt+.5);
+  gain.gain.setValueAtTime(.0001,startAt);gain.gain.linearRampToValueAtTime(style==='royal'?.028:.022,startAt+.22);gain.gain.exponentialRampToValueAtTime(.0001,startAt+.58);
+  noise.connect(filter);filter.connect(gain);gain.connect(master);noise.start(startAt);noise.stop(startAt+.6);
+ }
+ const tail=style==='minimal'?2.55:2.35;
+ master.gain.setValueAtTime(volume,startAt+1.5);master.gain.linearRampToValueAtTime(.0001,startAt+tail);
 }
 function playRecordingBrandSting(){
  if(!brandSoundEnabled.checked||!audioContext||!audioDestination)return;
@@ -3303,24 +3354,34 @@ function restoreBrandCardSettings(){
 [introCardEnabled,introCardDuration,introCardTitle,introCardSubtitle,outroCardEnabled,outroCardDuration,outroCardTitle,outroCardSubtitle].forEach(el=>el.addEventListener(el.tagName==='INPUT'?'input':'change',saveBrandCardSettings));
 restoreBrandCardSettings();
 
-const BRAND_SOUND_STORAGE={enabled:'officerlab-brand-sound-enabled',volume:'officerlab-brand-sound-volume'};
+const BRAND_SOUND_STORAGE={enabled:'officerlab-brand-sound-enabled',volume:'officerlab-brand-sound-volume',style:'officerlab-brand-sound-style'};
 function saveBrandSoundSettings(){
- try{localStorage.setItem(BRAND_SOUND_STORAGE.enabled,brandSoundEnabled.checked?'1':'0');localStorage.setItem(BRAND_SOUND_STORAGE.volume,brandSoundVolume.value);}catch{}
+ try{
+  localStorage.setItem(BRAND_SOUND_STORAGE.enabled,brandSoundEnabled.checked?'1':'0');
+  localStorage.setItem(BRAND_SOUND_STORAGE.volume,brandSoundVolume.value);
+  localStorage.setItem(BRAND_SOUND_STORAGE.style,brandSoundStyle.value);
+ }catch{}
  brandSoundVolumeVal.textContent=brandSoundVolume.value+'%';
- brandSoundStatus.textContent=brandSoundEnabled.checked?'Signature chime will play with enabled intro and outro cards.':'Signature chime is off. Your microphone and system audio remain unchanged.';
+ const preset=OFFICERLAB_SOUND_PRESETS[brandSoundStyle.value]||OFFICERLAB_SOUND_PRESETS.cinematic;
+ brandSoundDescription.textContent=preset.description;
+ brandSoundStatus.textContent=brandSoundEnabled.checked
+  ?preset.label+' selected · plays with enabled intro and outro cards.'
+  :'Signature sound is off. Microphone and system audio remain unchanged.';
 }
 function restoreBrandSoundSettings(){
  try{
-  const enabled=localStorage.getItem(BRAND_SOUND_STORAGE.enabled),volume=Number(localStorage.getItem(BRAND_SOUND_STORAGE.volume));
+  const enabled=localStorage.getItem(BRAND_SOUND_STORAGE.enabled),volume=Number(localStorage.getItem(BRAND_SOUND_STORAGE.volume)),style=localStorage.getItem(BRAND_SOUND_STORAGE.style);
   brandSoundEnabled.checked=enabled===null?true:enabled==='1';
   if(Number.isFinite(volume)&&volume>=0&&volume<=100)brandSoundVolume.value=String(volume);
+  if(style&&Object.prototype.hasOwnProperty.call(OFFICERLAB_SOUND_PRESETS,style))brandSoundStyle.value=style;
  }catch{}
  saveBrandSoundSettings();
 }
 brandSoundEnabled.addEventListener('change',saveBrandSoundSettings);
+brandSoundStyle.addEventListener('change',saveBrandSoundSettings);
 brandSoundVolume.addEventListener('input',saveBrandSoundSettings);
 brandSoundPreview.addEventListener('click',previewOfficerLabSting);
-restoreBrandSoundSettings();
+
 
 try{const savedCaptionLanguage=localStorage.getItem('officerlab-caption-language');if(['gu-IN','en-IN','hi-IN'].includes(savedCaptionLanguage))captionLanguage.value=savedCaptionLanguage;}catch{}
 if(!captionSupportAvailable())updateCaptionStatus('Automatic speech recognition is not available in this browser. Recording continues normally; add a transcript manually.');
