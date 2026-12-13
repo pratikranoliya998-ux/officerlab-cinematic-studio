@@ -835,9 +835,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       <input id="slideZoom" type="range" min="55" max="100" step="1" value="100">
       <label for="slideVertical"><span>Vertical position</span><b id="slideVerticalValue">0%</b></label>
       <input id="slideVertical" type="range" min="-25" max="25" step="1" value="0">
-      <label for="manualBarOpacity"><span>Manual vertical bar opacity</span><b id="manualBarOpacityValue">100%</b></label>
-      <input id="manualBarOpacity" type="range" min="0" max="100" step="1" value="100" aria-label="Manual vertical slide bar opacity">
-      <p>Adjust only the transparency of the vertical slide navigation bar.</p>
+
     </section>
     <div id="stageFsSlideNav" aria-label="Fullscreen slide navigation">
       <button id="fsPrevSlide" type="button" aria-label="Previous slide" title="Previous slide" disabled>‹</button>
@@ -1180,7 +1178,7 @@ try{const savedTeleprompterOpacity=localStorage.getItem('officerlab-teleprompter
 setTeleprompterOpacity(teleprompterOpacity.value);
 teleprompterOpacity.addEventListener('input',()=>setTeleprompterOpacity(teleprompterOpacity.value));
 const fsPrevSlide=$('fsPrevSlide'),fsNextSlide=$('fsNextSlide'),fsSlideJump=$('fsSlideJump'),fsSlideTotal=$('fsSlideTotal'),fsGoSlide=$('fsGoSlide'),stageFsSlideNav=$('stageFsSlideNav'),stageFsControlsToggle=$('stageFsControlsToggle');
-const slideAdjustToggle=$('slideAdjustToggle'),slideAdjustPanel=$('slideAdjustPanel'),slideAdjustReset=$('slideAdjustReset'),slideZoom=$('slideZoom'),slideVertical=$('slideVertical'),manualBarOpacity=$('manualBarOpacity'),manualBarOpacityValue=$('manualBarOpacityValue'),slideZoomValue=$('slideZoomValue'),slideVerticalValue=$('slideVerticalValue');
+const slideAdjustToggle=$('slideAdjustToggle'),slideAdjustPanel=$('slideAdjustPanel'),slideAdjustReset=$('slideAdjustReset'),slideZoom=$('slideZoom'),slideVertical=$('slideVertical'),slideZoomValue=$('slideZoomValue'),slideVerticalValue=$('slideVerticalValue');
 try{const savedZoom=Number(localStorage.getItem('officerlab-slide-zoom')),savedVertical=Number(localStorage.getItem('officerlab-slide-vertical'));if(Number.isFinite(savedZoom)&&savedZoom>=55&&savedZoom<=100)slideZoom.value=String(savedZoom);if(Number.isFinite(savedVertical)&&savedVertical>=-25&&savedVertical<=25)slideVertical.value=String(savedVertical);}catch{}
 const annotationFab=$('annotationFab'),toolTray=$('toolTray'),pipHandle=$('pipHandle'),pipDragBar=$('pipDragBar');
 const faceSize=$('faceSize'),faceHeight=$('faceHeight'),faceShape=$('faceShape'),faceOpacity=$('faceOpacity'),faceCropEnabled=$('faceCropEnabled'),faceCropZoom=$('faceCropZoom'),faceCropZoomValue=$('faceCropZoomValue'),faceCropX=$('faceCropX'),faceCropXValue=$('faceCropXValue'),faceCropY=$('faceCropY'),faceCropYValue=$('faceCropYValue'),faceCropReset=$('faceCropReset'),fsCameraOpacity=$('fsCameraOpacity'),fsCameraOpacityToggle=$('fsCameraOpacityToggle'),fsCameraOpacityPanel=$('fsCameraOpacityPanel'),fsCameraOpacityValue=$('fsCameraOpacityValue'),safeGuides=$('safeGuides'),mirrorOutput=$('mirrorOutput'),outputRatio=$('outputRatio');
@@ -2896,16 +2894,6 @@ function saveSlideAdjustments(){
  syncVisuals();
 }
 [slideZoom,slideVertical].forEach(el=>el.addEventListener('input',saveSlideAdjustments));
-function saveManualBarOpacity(){
- const value=Math.max(0,Math.min(100,Number(manualBarOpacity.value)||0));
- manualBarOpacityValue.textContent=value+'%';
- const bar=$('manualSlideBar');if(bar)bar.style.opacity=String(value/100);
- try{localStorage.setItem('officerlab-manual-slide-bar-opacity',String(value));}catch{}
-}
-try{const savedBarOpacity=localStorage.getItem('officerlab-manual-slide-bar-opacity');if(savedBarOpacity!==null&&Number.isFinite(Number(savedBarOpacity)))manualBarOpacity.value=String(Math.max(0,Math.min(100,Number(savedBarOpacity))));}catch{}
-manualBarOpacity.addEventListener('input',saveManualBarOpacity);
-if(!localStorage.getItem('officerlab-manual-slide-bar-opacity'))manualBarOpacity.value='100';
-saveManualBarOpacity();
 slideAdjustToggle.onclick=()=>{
  const open=slideAdjustPanel.hidden;
  slideAdjustPanel.hidden=!open;
@@ -2913,7 +2901,7 @@ slideAdjustToggle.onclick=()=>{
  slideAdjustToggle.setAttribute('aria-expanded',String(open));
  slideAdjustToggle.textContent=open?'↕':'×';
 };
-slideAdjustReset.onclick=()=>{manualBarOpacity.value='100';saveManualBarOpacity();};
+slideAdjustReset.onclick=()=>{slideZoom.value='100';slideVertical.value='0';saveSlideAdjustments();};
 saveSlideAdjustments();
 prevSlide.onclick=()=>showSlide(slideIndex-1);nextSlide.onclick=()=>showSlide(slideIndex+1);
 verticalScrollNavigationEnabled.checked=localStorage.getItem('officerlab-vertical-scroll-navigation')==='1';
