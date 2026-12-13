@@ -1002,7 +1002,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <summary><span class="compartment-number">03</span><span><strong>Presentation &amp; slide effects</strong><small>Upload slides, transitions and lesson pacing</small></span><span class="compartment-chevron">⌄</span></summary><div class="compartment-body">
   <div class="slide-panel">
     <h2 style="margin-bottom:8px">Presentation slides</h2>
-    <div class="slide-top"><input id="slidesInput" type="file" accept="application/pdf,image/*" multiple><span class="small">PDF or image files · PPT/PPTX: export to PDF first</span></div>
+    <div class="slide-top"><input id="slidesInput" type="file" accept="application/pdf,image/*" multiple><span class="small">PDF in HD · Images supported · PPT/PPTX: export to PDF first</span></div>
     <div class="slide-nav"><span id="slideCount" class="slide-count">No slides loaded</span><button id="clearSlides" disabled>Clear slides</button></div>
     <div class="slide-mode-row">
       <label for="slideDisplayMode">Slide display mode</label>
@@ -1044,7 +1044,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       </label>
       <span class="progress-note" id="progressBarHint">Optional. Enter the planned lesson length in minutes; the thin progress indicator is rendered into the recorded video and stops at 100%.</span>
     </div>
-    <p class="hint" id="slideDisplayHint">Smart Fit keeps the complete slide readable and fills spare space with a soft background. Fit Entire Slide adds dark margins when needed. Fill Screen fills the frame but may crop slide edges. Choose one restrained canvas transition per lesson. Optional Ken Burns adds slow alternating pan and zoom to image slides only; PDF pages and tables remain still.</p>
+    <p class="hint" id="slideDisplayHint">Smart Fit keeps the complete slide readable and fills spare space with a soft background. Fit Entire Slide adds dark margins when needed. Fill Screen fills the frame but may crop slide edges. Choose one restrained canvas transition per lesson. Optional Ken Burns adds slow alternating pan and zoom to image slides only; PDF pages and tables remain still. PDF pages are rendered at up to 2× the selected recording resolution for sharper text.</p>
   </div>
   </div></details>
 <details class="setup-compartment" id="motionCompartment">
@@ -1447,6 +1447,7 @@ const KEN_BURNS_PRESETS=[
  {zoomFrom:1.040,zoomTo:1.000,panXFrom:-.010,panXTo:.010,panYFrom:-.004,panYTo:.004}
 ];
 function drawSlideWithMode(ctx,source,x,y,w,h,motionMultiplier=null){
+ if(slides[slideIndex]?.kind==='pdf'){ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';}
  const mode=slideDisplayMode.value;
  let zoom=Math.max(.55,Math.min(1,Number(slideZoom.value)/100||1)),panX=0,panY=0;
  if(motionMultiplier===null&&slideMotionEnabled.checked&&slides[slideIndex]?.kind==='image'&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
@@ -2003,7 +2004,13 @@ async function showSlide(index){
  const request=++slideLoadVersion,previousSource=slideSource,previousIndex=slideIndex;
  let nextSource=null;
  if(slides[index].kind==='pdf'){
-  const page=await pdfDoc.getPage(slides[index].page),base=page.getViewport({scale:1}),scale=Math.min(2,canvas.width/base.width,canvas.height/base.height),viewport=page.getViewport({scale});
+  const page=await pdfDoc.getPage(slides[index].page),base=page.getViewport({scale:1});
+  // Render PDF pages at 2× the selected output canvas so small Gujarati/English text stays crisp after video downsampling.
+  // Pixel and dimension caps keep large source PDFs safe on mobile devices.
+  const targetScale=Math.min((canvas.width*2)/base.width,(canvas.height*2)/base.height);
+  const pixelCapScale=Math.sqrt(10000000/(base.width*base.height));
+  const dimensionCapScale=8192/Math.max(base.width,base.height);
+  const scale=Math.min(targetScale,pixelCapScale,dimensionCapScale),viewport=page.getViewport({scale});
   const c=document.createElement('canvas');c.width=Math.ceil(viewport.width);c.height=Math.ceil(viewport.height);
   await page.render({canvasContext:c.getContext('2d'),viewport}).promise;nextSource=c;
  }else nextSource=slides[index].image;
@@ -2014,6 +2021,11 @@ async function showSlide(index){
   catch(e){clearSlideTransition();console.warn('Slide crossfade unavailable; using a clean cut.',e);}
  }
  ink.clearRect(0,0,inkCanvas.width,inkCanvas.height);syncSlideControls();syncVisuals();
+}
+function refreshCurrentPdfResolution(){
+ if(slides[slideIndex]?.kind!=='pdf')return;
+ slideSource=null;
+ showSlide(slideIndex).catch(e=>showError('PDF page could not be refreshed: '+(e?.message||String(e))));
 }
 function syncSlideControls(){
  slideCount.textContent=slides.length?'Slide '+(slideIndex+1)+' / '+slides.length:'No slides loaded';
@@ -2687,10 +2699,10 @@ $('testBtn').onclick=()=>startRecording(true);
 autoCaptionsEnabled.addEventListener('change',()=>{if(autoCaptionsEnabled.checked&&!captionSupportAvailable())updateCaptionStatus('This browser does not expose speech recognition. Recording will still work; captions can be typed in the Transcript tab.');else updateCaptionStatus(autoCaptionsEnabled.checked?'Automatic captions are enabled for the next recording. Your browser may use its platform speech service.':'Automatic captions are off.');});
 captionLanguage.addEventListener('change',()=>{try{localStorage.setItem('officerlab-caption-language',captionLanguage.value);}catch{}});
 captureMode.onchange=()=>{if(captureMode.value==='camera')setLayout('face');else if(layout==='face')setLayout('pip');updateControls();};
-quality.onchange=()=>{if(!recording){setCanvasQuality();syncVisuals();}};
-dataSaver.onchange=()=>{if(!recording){setCanvasQuality();updatePipHandle();syncVisuals();}};
+quality.onchange=()=>{if(!recording){setCanvasQuality();refreshCurrentPdfResolution();syncVisuals();}};
+dataSaver.onchange=()=>{if(!recording){setCanvasQuality();refreshCurrentPdfResolution();updatePipHandle();syncVisuals();}};
 wifiOnlyDownloads.onchange=updateDownloadNetworkStatus;
-outputRatio.onchange=()=>{if(!recording){setCanvasQuality();updatePipHandle();syncVisuals();}};
+outputRatio.onchange=()=>{if(!recording){setCanvasQuality();refreshCurrentPdfResolution();updatePipHandle();syncVisuals();}};
 cameraSelect.onchange=()=>{if(cameraStream&&!recording){stopCamera();startCamera();}};
 micSelect.onchange=async()=>{if(micStream&&!recording){stopMic();await startMic();}};
 $('includeSystemAudio').onchange=()=>{if(screenStream){showError('To change system audio selection, stop screen sharing and share again.');}};
