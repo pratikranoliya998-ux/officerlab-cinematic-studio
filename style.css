@@ -110,28 +110,3 @@ body{
 .modal-backdrop{background:rgba(2,6,13,.68);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .modal{background:rgba(15,25,41,.9);-webkit-backdrop-filter:blur(26px) saturate(150%);backdrop-filter:blur(26px) saturate(150%)}
 @media(prefers-reduced-motion:reduce){.nav-item,.btn,.icon-btn,.scene-row{transition:none}}
-
-
-/* Branded intro/outro and instructor identity panel */
-.brand-kit{margin-top:16px}
-.brand-kit-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(260px,.8fr);gap:22px;align-items:stretch}
-.brand-kit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 15px;align-content:start}
-.brand-kit-fields .field-label{margin:0;color:#aab8ca}
-.brand-kit-fields .field-label input:not([type=color]):not([type=range]){min-width:0}
-.brand-kit-fields .brand-color-field{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
-.brand-kit-fields input[type=color]{width:62px;height:36px;padding:3px;border-radius:8px;background:rgba(8,15,27,.8);border:1px solid rgba(190,211,240,.2)}
-.brand-check{display:flex;align-items:center;gap:8px;color:#c6d2e2;font-size:11px;padding:8px 0}
-.brand-check input{width:16px;height:16px;accent-color:#d9a84f}
-.brand-volume{grid-column:1/-1}
-.brand-volume span{color:#e6bf78;font-variant-numeric:tabular-nums}
-.brand-volume input{width:100%;accent-color:#d9a84f}
-.brand-kit-preview{display:flex;flex-direction:column;gap:15px;padding:17px;border:1px solid rgba(190,211,240,.16);border-radius:13px;background:linear-gradient(145deg,rgba(28,43,65,.72),rgba(9,17,30,.82));box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
-.brand-preview-logo,.brand-preview-lower{display:flex;align-items:center;gap:12px}
-.brand-preview-logo>span,.brand-preview-lower>span{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;flex-shrink:0;color:#111827;font:800 15px Manrope;box-shadow:0 6px 18px rgba(0,0,0,.2)}
-.brand-preview-logo b,.brand-preview-lower b{display:block;font:800 12px Manrope;color:#f0f4fb;letter-spacing:.8px}
-.brand-preview-logo small,.brand-preview-lower small{display:block;margin-top:4px;font-size:9px;color:#9cacc1;letter-spacing:.7px}
-.brand-preview-lower{margin-top:6px;padding:13px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(4,11,22,.68)}
-.brand-preview-lower>span{border-radius:10px}
-.brand-audio-note{font-size:9px;line-height:1.5;color:#8798ae;text-align:center}
-@media(max-width:800px){.brand-kit-grid{grid-template-columns:1fr}.brand-kit-fields{grid-template-columns:1fr}.brand-kit-fields .brand-color-field,.brand-volume{grid-column:auto}}
-@media(prefers-reduced-motion:reduce){.brand-kit-preview{transition:none}}
