@@ -1983,33 +1983,33 @@ async function createAudioGraph(){
 }
 
 function scheduleOfficerLabSting(targetContext,destination,level,startAt){
- const master=targetContext.createGain(),volume=Math.max(0,Math.min(1,Number(level)||0))*.42;
+ const master=targetContext.createGain(),volume=Math.max(0,Math.min(1,Number(level)||0))*.72;
  master.gain.setValueAtTime(volume,startAt);master.connect(destination);
- // Original G-major brand motif: a warm pad, rising bell-like notes and a soft shimmer.
+ // Original G-major signature: warm pad, rising bell motif and a subtle cinematic air-swish.
  const notes=[
-  {f:196,t:0,d:1.85,g:.045,w:'sine'},
-  {f:246.94,t:0,d:1.85,g:.035,w:'sine'},
-  {f:293.66,t:0,d:1.85,g:.032,w:'sine'},
-  {f:392,t:.10,d:.52,g:.11,w:'triangle'},
-  {f:493.88,t:.43,d:.52,g:.105,w:'triangle'},
-  {f:587.33,t:.77,d:.62,g:.115,w:'triangle'},
-  {f:783.99,t:1.13,d:.72,g:.095,w:'sine'},
-  {f:987.77,t:1.48,d:.86,g:.065,w:'sine'},
-  {f:1174.66,t:1.76,d:1.0,g:.042,w:'sine'},
-  {f:1567.98,t:1.95,d:.72,g:.018,w:'sine'}
+  {f:196,t:0,d:1.62,g:.038,w:'sine'},{f:246.94,t:0,d:1.62,g:.03,w:'sine'},{f:293.66,t:0,d:1.62,g:.027,w:'sine'},
+  {f:392,t:.06,d:.36,g:.16,w:'triangle'},{f:493.88,t:.31,d:.37,g:.15,w:'triangle'},{f:587.33,t:.56,d:.4,g:.16,w:'triangle'},
+  {f:783.99,t:.82,d:.5,g:.14,w:'sine'},{f:987.77,t:1.08,d:.5,g:.12,w:'sine'},
+  {f:1174.66,t:1.35,d:.48,g:.09,w:'sine'},{f:1567.98,t:1.48,d:.38,g:.035,w:'sine'}
  ];
  notes.forEach(note=>{
   const oscillator=targetContext.createOscillator(),envelope=targetContext.createGain();
   oscillator.type=note.w;oscillator.frequency.setValueAtTime(note.f,startAt+note.t);
   envelope.gain.setValueAtTime(.0001,startAt+note.t);
-  envelope.gain.linearRampToValueAtTime(note.g,startAt+note.t+.045);
-  envelope.gain.setValueAtTime(note.g,startAt+note.t+Math.max(.06,note.d-.22));
+  envelope.gain.linearRampToValueAtTime(note.g,startAt+note.t+.04);
+  envelope.gain.setValueAtTime(note.g,startAt+note.t+Math.max(.05,note.d-.16));
   envelope.gain.exponentialRampToValueAtTime(.0001,startAt+note.t+note.d);
   oscillator.connect(envelope);envelope.connect(master);
-  oscillator.start(startAt+note.t);oscillator.stop(startAt+note.t+note.d+.04);
+  oscillator.start(startAt+note.t);oscillator.stop(startAt+note.t+note.d+.03);
  });
- master.gain.setValueAtTime(volume,startAt+1.9);
- master.gain.linearRampToValueAtTime(.0001,startAt+2.75);
+ const length=Math.ceil(targetContext.sampleRate*.68),buffer=targetContext.createBuffer(1,length,targetContext.sampleRate),samples=buffer.getChannelData(0);
+ for(let i=0;i<length;i++){const fade=1-i/length;samples[i]=(Math.random()*2-1)*fade;}
+ const noise=targetContext.createBufferSource(),filter=targetContext.createBiquadFilter(),noiseGain=targetContext.createGain();
+ noise.buffer=buffer;filter.type='lowpass';filter.frequency.setValueAtTime(650,startAt);filter.frequency.exponentialRampToValueAtTime(4200,startAt+.62);
+ noiseGain.gain.setValueAtTime(.0001,startAt);noiseGain.gain.linearRampToValueAtTime(.035,startAt+.22);noiseGain.gain.exponentialRampToValueAtTime(.0001,startAt+.7);
+ noise.connect(filter);filter.connect(noiseGain);noiseGain.connect(master);noise.start(startAt);noise.stop(startAt+.72);
+ master.gain.setValueAtTime(volume,startAt+1.35);
+ master.gain.linearRampToValueAtTime(.0001,startAt+1.92);
 }
 function playRecordingBrandSting(){
  if(!brandSoundEnabled.checked||!audioContext||!audioDestination)return;
@@ -2559,7 +2559,7 @@ async function startRecording(isTest=false){
  if(useLegacy){recordingStarting=true;updateControls();setConversionNotice('Checking the OfficerLab MP4 conversion service…');const ready=await checkLegacyConverter();setConversionNotice('');if(!ready){recordingStarting=false;updateControls();showError('This older browser needs the OfficerLab MP4 conversion service, but the service is not ready. Please retry when the render worker is available. No WebM file will be offered.');return;}}
  recordingStarting=true;updateControls();
  await prepareLongRecordingStorage(useLegacy);
- try{if(micStream)await connectMic();if(screenStream&&screenStream.getAudioTracks().length)await connectScreenAudio();if(brandSoundEnabled.checked&&(introCardEnabled.checked||outroCardEnabled.checked))await createAudioGraph();if(audioContext)await audioContext.resume();}catch(e){recordingStarting=false;updateControls();showError('Audio could not be prepared: '+e.message);return;}
+ try{if(micStream)await connectMic();if(screenStream&&screenStream.getAudioTracks().length)await connectScreenAudio();if(brandSoundEnabled.checked&&(introCardEnabled.checked||outroCardEnabled.checked||lowerThirdEnabled.checked))await createAudioGraph();if(audioContext)await audioContext.resume();}catch(e){recordingStarting=false;updateControls();showError('Audio could not be prepared: '+e.message);return;}
  try{await runRecordCountdown();}catch(e){recordingStarting=false;updateControls();showError('Recording countdown failed: '+(e?.message||String(e)));return;}
  legacyCaptureActive=useLegacy;setCanvasQuality();if(!drawRAF)startDraw();
  let videoCapture,output;
@@ -2644,7 +2644,7 @@ async function startRecording(isTest=false){
   showError('MP4 recording could not start: '+detail+'. Run Device / Browser Compatibility and confirm that this PC browser supports MP4 MediaRecorder.');
   return;
  }
- startedAt=Date.now();recordElapsedMs=0;recordSegmentStartedAt=startedAt;recording=true;recordingStarting=false;paused=false;stoppingRecording=false;outroStartedAt=0;if(lowerThirdEnabled.checked){lowerThirdStartedAt=performance.now();lowerThirdRecordingStartedAt=0;}if(brandSoundEnabled.checked&&introCardEnabled.checked)playRecordingBrandSting();
+ startedAt=Date.now();recordElapsedMs=0;recordSegmentStartedAt=startedAt;recording=true;recordingStarting=false;paused=false;stoppingRecording=false;outroStartedAt=0;if(lowerThirdEnabled.checked){lowerThirdStartedAt=performance.now();lowerThirdRecordingStartedAt=0;}if(brandSoundEnabled.checked&&(introCardEnabled.checked||lowerThirdEnabled.checked))playRecordingBrandSting();
  recordBtn.textContent='■ End Recording';recordBtn.classList.add('danger');pauseBtn.disabled=false;stopBtn.disabled=false;cameraBtn.disabled=true;micBtn.disabled=true;screenBtn.disabled=true;cameraSelect.disabled=true;micSelect.disabled=true;badge.classList.add('on');timer.textContent='00:00';
  recordTimer=setInterval(()=>{timer.textContent=clock(recordingElapsedMs())},250);
  startRecordingHealth();maintainRecordingWakeLock();
