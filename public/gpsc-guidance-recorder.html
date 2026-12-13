@@ -1039,7 +1039,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         </select>
       </label>
       <label class="check"><input id="slideContinuousLoop" type="checkbox" checked> Loop presentation</label>
-      <span id="slideContinuousStatus" class="progress-note">Automatically moves to the next slide vertically; choose Slide Up or Slide Down above.</span>
+      <span id="slideContinuousStatus" class="progress-note">Automatically moves forward through slides from top to bottom (downward); reverse the effect only if you intentionally choose Slide Up.</span>
     </div>
     <div class="progress-bar-settings">
       <label class="check"><input id="progressBarEnabled" type="checkbox"> Include canvas progress bar</label>
@@ -2821,7 +2821,7 @@ slideMotionEnabled.addEventListener('change',saveSlideAnimationSettings);
 slideContinuousEnabled.addEventListener('change',()=>{
  if(slideContinuousEnabled.checked){
   slideTransitionsEnabled.checked=true;
-  slideTransitionType.value='slide-up';
+  slideTransitionType.value='slide-down';
  }
  saveSlideAnimationSettings();
 });
