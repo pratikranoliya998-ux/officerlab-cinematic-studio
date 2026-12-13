@@ -113,9 +113,7 @@ body.presentation-fullscreen>main>section.card>:not(#stage){display:none!importa
 #stageFsExit{right:12px;top:12px;width:42px;height:42px;min-width:42px;min-height:42px;font-size:25px;background:rgba(150,38,50,.3);border-color:#ff9da588}
 #stageFsSlideNav .fs-jump,#stageFsSlideNav #fsGoSlide{display:none!important}
 #stageFsSlideNav button:disabled{opacity:.32}
-.manual-slide-bar{position:absolute;right:10px;top:50%;transform:translateY(-50%);z-index:31;display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 7px;border:1px solid rgba(255,255,255,var(--manual-nav-opacity,.22));border-radius:18px;background:rgba(8,14,25,var(--manual-nav-opacity,.22));-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);box-shadow:0 4px 18px rgba(0,0,0,.12)}
-.manual-slide-bar-opacity{width:58px;height:16px;min-height:16px;padding:0;margin:1px 0 0;accent-color:#9bc7ff;touch-action:pan-x;opacity:.9}
-.manual-slide-bar-opacity-label{font-size:8px;font-weight:700;color:#eaf3ff;line-height:1}
+.manual-slide-bar{position:absolute;right:10px;top:50%;transform:translateY(-50%);z-index:31;display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 7px;border:1px solid rgba(255,255,255,.22);border-radius:18px;background:rgba(8,14,25,.22);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);box-shadow:0 4px 18px rgba(0,0,0,.12)}
 .manual-slide-bar[hidden]{display:none}
 .manual-slide-bar-label{font-size:10px;font-weight:800;color:#eaf3ff;font-variant-numeric:tabular-nums;white-space:nowrap}
 .manual-slide-bar input{appearance:slider-vertical;-webkit-appearance:slider-vertical;writing-mode:vertical-lr;direction:ltr;width:28px;height:min(46vh,340px);min-height:120px;padding:0;margin:0;accent-color:#65a5ff;touch-action:none;cursor:ns-resize}
@@ -849,7 +847,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     </div>    <div id="manualSlideBar" class="manual-slide-bar" aria-label="Manual vertical slide navigation" title="Drag to move through slides">
       <span class="manual-slide-bar-label" id="manualSlideBarLabel">1 / 1</span>
       <input id="manualSlideBarInput" type="range" min="1" max="1" step="1" value="1" aria-label="Select slide">
-      <span class="manual-slide-bar-opacity-label">BAR OPACITY</span><input id="manualSlideBarOpacity" class="manual-slide-bar-opacity" type="range" min="5" max="70" step="5" value="20" aria-label="Slide navigation bar opacity">
     </div>
 
     <div class="teleprompter-overlay" id="teleprompterOverlay" hidden>
@@ -2952,11 +2949,6 @@ fsPrevSlide.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();
 fsNextSlide.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(slideIndex<slides.length-1)showSlide(slideIndex+1);});
 fsGoSlide.onclick=()=>{const n=Number(fsSlideJump.value);if(Number.isInteger(n)&&n>=1&&n<=slides.length)showSlide(n-1);else showError('Enter a slide number from 1 to '+slides.length+'.');};
 fsSlideJump.addEventListener('keydown',e=>{if(e.key==='Enter')fsGoSlide.click();});
-const manualSlideBarOpacity=$('manualSlideBarOpacity');
-function setManualSlideBarOpacity(value){const opacity=Math.max(5,Math.min(70,Number(value)||20));manualSlideBarOpacity.value=String(opacity);stage.style.setProperty('--manual-nav-opacity',String(opacity/100));try{localStorage.setItem('officerlab-manual-nav-opacity',String(opacity));}catch{}}
-try{const savedManualNavOpacity=localStorage.getItem('officerlab-manual-nav-opacity');if(savedManualNavOpacity!==null)manualSlideBarOpacity.value=savedManualNavOpacity;}catch{}
-setManualSlideBarOpacity(manualSlideBarOpacity.value);
-manualSlideBarOpacity.addEventListener('input',()=>setManualSlideBarOpacity(manualSlideBarOpacity.value));
 $('manualSlideBarInput').addEventListener('input',event=>{
  const target=Number(event.currentTarget.value)-1;
  if(Number.isInteger(target)&&target>=0&&target<slides.length&&target!==slideIndex)showSlide(target).catch(error=>showError('Could not open slide: '+(error?.message||String(error))));
