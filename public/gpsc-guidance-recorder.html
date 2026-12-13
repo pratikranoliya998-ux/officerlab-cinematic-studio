@@ -835,8 +835,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       <input id="slideZoom" type="range" min="55" max="100" step="1" value="100">
       <label for="slideVertical"><span>Vertical position</span><b id="slideVerticalValue">0%</b></label>
       <input id="slideVertical" type="range" min="-25" max="25" step="1" value="0">
-      <label for="manualBarOpacity"><span>Manual vertical bar opacity</span><b id="manualBarOpacityValue">35%</b></label>
-      <input id="manualBarOpacity" type="range" min="0" max="100" step="1" value="35" aria-label="Manual vertical slide bar opacity">
+      <label for="manualBarOpacity"><span>Manual vertical bar opacity</span><b id="manualBarOpacityValue">100%</b></label>
+      <input id="manualBarOpacity" type="range" min="0" max="100" step="1" value="100" aria-label="Manual vertical slide bar opacity">
       <p>Adjust only the transparency of the vertical slide navigation bar.</p>
     </section>
     <div id="stageFsSlideNav" aria-label="Fullscreen slide navigation">
@@ -2903,7 +2903,9 @@ function saveManualBarOpacity(){
  try{localStorage.setItem('officerlab-manual-slide-bar-opacity',String(value));}catch{}
 }
 try{const savedBarOpacity=localStorage.getItem('officerlab-manual-slide-bar-opacity');if(savedBarOpacity!==null&&Number.isFinite(Number(savedBarOpacity)))manualBarOpacity.value=String(Math.max(0,Math.min(100,Number(savedBarOpacity))));}catch{}
-manualBarOpacity.addEventListener('input',saveManualBarOpacity);saveManualBarOpacity();
+manualBarOpacity.addEventListener('input',saveManualBarOpacity);
+if(!localStorage.getItem('officerlab-manual-slide-bar-opacity'))manualBarOpacity.value='100';
+saveManualBarOpacity();
 slideAdjustToggle.onclick=()=>{
  const open=slideAdjustPanel.hidden;
  slideAdjustPanel.hidden=!open;
@@ -2911,7 +2913,7 @@ slideAdjustToggle.onclick=()=>{
  slideAdjustToggle.setAttribute('aria-expanded',String(open));
  slideAdjustToggle.textContent=open?'↕':'×';
 };
-slideAdjustReset.onclick=()=>{slideZoom.value='100';slideVertical.value='0';manualBarOpacity.value='35';saveSlideAdjustments();saveManualBarOpacity();};
+slideAdjustReset.onclick=()=>{manualBarOpacity.value='100';saveManualBarOpacity();};
 saveSlideAdjustments();
 prevSlide.onclick=()=>showSlide(slideIndex-1);nextSlide.onclick=()=>showSlide(slideIndex+1);
 verticalScrollNavigationEnabled.checked=localStorage.getItem('officerlab-vertical-scroll-navigation')==='1';
