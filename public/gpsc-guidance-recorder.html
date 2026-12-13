@@ -1085,6 +1085,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   </section></div></details>
   <div id="error" class="error" role="alert"></div>
   <div id="conversionNotice" class="conversion-note" role="status" aria-live="polite"></div>
+  <p class="screen-note">For smooth PC sessions up to 60 minutes: use the latest Chrome or Edge, connect the PC to power, prevent Windows/macOS sleep, and keep this recorder tab visible. Use 1080p on a capable PC or 720p on lower-powered hardware. One hour can use several GB of browser storage; keep sufficient free space. The recorder saves recovery chunks during capture and monitors local storage.</p>
   <p class="screen-note">To enable Start Recording on PC: in the default Screen / slides mode, first click Share Screen and choose a tab, window or display, or upload PDF / image slides. In Camera only mode, click Start Camera first. If this browser cannot record MP4 natively, Legacy PC Mode captures temporarily in a browser-compatible format and converts it on the OfficerLab server. Only the final MP4 is offered for playback and download; no WebM download is created.</p>
 <details class="setup-compartment" id="deviceCompartment"><summary><span class="compartment-number">05</span><span><strong>Device compatibility</strong><small>Check Android and browser media support</small></span><span class="compartment-chevron">⌄</span></summary><div class="compartment-body">
   <section class="device-diagnostic card" id="deviceDiagnosticPanel">
@@ -1170,6 +1171,7 @@ const dataSaver=$('dataSaver'),wifiOnlyDownloads=$('wifiOnlyDownloads');
 const autoCaptionsEnabled=$('autoCaptionsEnabled'),captionLanguage=$('captionLanguage'),captionStatus=$('captionStatus');
 let cameraStream=null,micStream=null,screenStream=null,recorder=null,recordTimer=null,meterRAF=0,drawRAF=0,preferredFacing='user';
 let lastSceneFrameAt=0,lastMicMeterAt=0,micMeterBars=null,micMeterSamples=null,stopWatchdog=null;
+let screenWakeLock=null,storageHealthTimer=null,storageWarningShown=false,pendingChunkWrites=0,chunkStorageFailure=false;
 let screenCropSource=null,screenCropResult=null,screenCropResolved=false,screenCropChecks=0;
 let audioContext=null,audioDestination=null,micGain=null,screenGain=null,micAnalyser=null,micSource=null,screenAudioSource=null;
 
@@ -2306,6 +2308,62 @@ async function runRecordCountdown(){
  countdownNumber.textContent='GO';await new Promise(resolve=>setTimeout(resolve,300));
  countdownLayer.classList.remove('on');countdownLayer.setAttribute('aria-hidden','true');
 }
+async function prepareLongRecordingStorage(useLegacyCapture=false){
+ try{
+  const storage=navigator.storage;
+  if(!storage)return;
+  const persisted=typeof storage.persisted==='function'?await storage.persisted():false;
+  if(!persisted&&typeof storage.persist==='function')await storage.persist();
+  if(typeof storage.estimate==='function'){
+   const estimate=await storage.estimate(),free=Number(estimate.quota||0)-Number(estimate.usage||0);
+   const outputHeight=useLegacyCapture?Math.min(selectedOutputQuality(),720):selectedOutputQuality();
+   const videoBits=useLegacyCapture?1600000:(outputHeight===1080?6500000:outputHeight===720?4000000:2200000);
+   const estimatedOneHour=(videoBits+160000)*3600/8;
+   const recommendedFree=estimatedOneHour*1.4;
+   if(free>0&&free<recommendedFree){
+    showError('Browser storage is limited ('+(free/1073741824).toFixed(1)+' GB available). A one-hour '+outputHeight+'p recording may need about '+(estimatedOneHour/1073741824).toFixed(1)+' GB plus finalization space. Free disk/browser storage or select a lower resolution before recording.');
+   }
+  }
+ }catch(error){console.warn('Long-session storage preparation was unavailable:',error);}
+}
+async function maintainRecordingWakeLock(){
+ if(!recording||document.hidden||!navigator.wakeLock?.request)return;
+ if(screenWakeLock&&!screenWakeLock.released)return;
+ try{
+  screenWakeLock=await navigator.wakeLock.request('screen');
+  screenWakeLock.addEventListener('release',()=>{
+   screenWakeLock=null;
+   if(recording&&!document.hidden)setTimeout(maintainRecordingWakeLock,1000);
+  },{once:true});
+ }catch(error){console.info('Screen wake lock is unavailable:',error?.message||error);}
+}
+function releaseRecordingWakeLock(){
+ const lock=screenWakeLock;screenWakeLock=null;
+ if(lock&&!lock.released)lock.release().catch(()=>{});
+}
+async function checkRecordingStorageHealth(){
+ if(!recording||!navigator.storage?.estimate)return;
+ try{
+  const estimate=await navigator.storage.estimate(),free=Number(estimate.quota||0)-Number(estimate.usage||0);
+  if(!free)return;
+  if(free<160*1024*1024){
+   showError('Recording stopped to protect the saved file because browser storage is nearly full. Check Recordings & Recovery before starting again.');
+   if(!stoppingRecording)stopRecording();
+  }else if(free<512*1024*1024&&!storageWarningShown){
+   storageWarningShown=true;
+   showError('Low browser storage detected. Finish soon or free disk space; the recorder will stop safely if storage becomes critically low.');
+  }
+ }catch(error){console.warn('Recording storage health check failed:',error);}
+}
+function startRecordingHealth(){
+ if(storageHealthTimer)clearInterval(storageHealthTimer);
+ storageHealthTimer=setInterval(checkRecordingStorageHealth,30000);
+ checkRecordingStorageHealth();
+}
+function stopRecordingHealth(){
+ if(storageHealthTimer)clearInterval(storageHealthTimer);
+ storageHealthTimer=null;
+}
 async function startRecording(isTest=false){
  clearError();if(recording||recordingStarting)return;
  const mode=captureMode.value;
@@ -2319,6 +2377,7 @@ async function startRecording(isTest=false){
  if(!mime){showError('This browser supports neither MP4 recording nor the legacy capture format. Please use a newer browser or device.');return;}
  if(useLegacy){recordingStarting=true;updateControls();setConversionNotice('Checking the OfficerLab MP4 conversion service…');const ready=await checkLegacyConverter();setConversionNotice('');if(!ready){recordingStarting=false;updateControls();showError('This older browser needs the OfficerLab MP4 conversion service, but the service is not ready. Please retry when the render worker is available. No WebM file will be offered.');return;}}
  recordingStarting=true;updateControls();
+ await prepareLongRecordingStorage(useLegacy);
  try{if(micStream)await connectMic();if(screenStream&&screenStream.getAudioTracks().length)await connectScreenAudio();if(audioContext)await audioContext.resume();}catch(e){recordingStarting=false;updateControls();showError('Audio could not be prepared: '+e.message);return;}
  try{await runRecordCountdown();}catch(e){recordingStarting=false;updateControls();showError('Recording countdown failed: '+(e?.message||String(e)));return;}
  legacyCaptureActive=useLegacy;setCanvasQuality();if(!drawRAF)startDraw();
@@ -2337,13 +2396,25 @@ async function startRecording(isTest=false){
  const h=selectedOutputQuality(),isAppleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),lowData=dataSaver.checked||!!navigator.connection?.saveData,videoBits=useLegacy?1600000:((isAppleMobile||lowData)?1200000:(h===1080?6500000:h===720?4000000:2200000));
  try{recorder=mime?new MediaRecorder(output,{mimeType:mime,videoBitsPerSecond:videoBits,audioBitsPerSecond:160000}):new MediaRecorder(output,{videoBitsPerSecond:videoBits,audioBitsPerSecond:160000});}
  catch(e){recordingStarting=false;legacyCaptureActive=false;videoCapture.getTracks().forEach(t=>t.stop());setCanvasQuality();updateControls();showError((useLegacy?'Legacy capture recorder':'MP4 recorder')+' could not be created: '+(e?.message||String(e)));return;}
- sessionId=requestId();chunkIndex=0;localChunks=[];writeQueue=Promise.resolve();const session={id:sessionId,name:'officerlab-lecture-'+stamp()+'.mp4',status:'recording',mime,sourceMime:mime,legacyConvert:useLegacy,quality:useLegacy?Math.min(h,720):h,createdAt:Date.now(),duration:0,transcript:'',captions:[]};captionCues=[];captionLastCueEnd=0;captionSaveQueue=Promise.resolve();activeCaptionSession=session;captionStopAtMs=null;
+ sessionId=requestId();chunkIndex=0;localChunks=[];writeQueue=Promise.resolve();pendingChunkWrites=0;chunkStorageFailure=false;storageWarningShown=false;const session={id:sessionId,name:'officerlab-lecture-'+stamp()+'.mp4',status:'recording',mime,sourceMime:mime,legacyConvert:useLegacy,quality:useLegacy?Math.min(h,720):h,createdAt:Date.now(),duration:0,transcript:'',captions:[]};captionCues=[];captionLastCueEnd=0;captionSaveQueue=Promise.resolve();activeCaptionSession=session;captionStopAtMs=null;
  try{await putSession(session);}catch(e){recordingStarting=false;legacyCaptureActive=false;setCanvasQuality();showError('Local recovery storage could not be initialized: '+e.message);recorder=null;videoCapture.getTracks().forEach(t=>t.stop());updateControls();return;}
  recorder.ondataavailable=e=>{
   if(!e.data||!e.data.size)return;
   const index=chunkIndex++,blob=e.data;
-  if(!window.indexedDB)localChunks.push({index,blob});
-  writeQueue=writeQueue.then(()=>putChunk({sessionId,index,blob})).catch(err=>{localChunks.push({index,blob});showError('Local recovery save warning: '+err.message);});
+  if(!window.indexedDB){localChunks.push({index,blob});return;}
+  pendingChunkWrites++;
+  writeQueue=writeQueue.then(()=>putChunk({sessionId,index,blob})).catch(err=>{
+   localChunks.push({index,blob});
+   if(!chunkStorageFailure){
+    chunkStorageFailure=true;
+    showError('Local recovery storage failed: '+(err?.message||String(err))+'. Recording is stopping safely to avoid losing an hour of video. Check Recordings & Recovery.');
+    if(recording&&!stoppingRecording)stopRecording();
+   }
+  }).finally(()=>{pendingChunkWrites=Math.max(0,pendingChunkWrites-1);});
+  if(pendingChunkWrites>6&&!stoppingRecording){
+   showError('Local storage is falling behind the video stream. Recording is stopping safely; check Recordings & Recovery for the saved portion.');
+   stopRecording();
+  }
  };
  recorder.onerror=e=>{showError('Recording error: '+(e.error?.message||'unknown'));if(recording&&!stoppingRecording)stopRecording();};
  recorder.onstop=async()=>{
@@ -2379,7 +2450,7 @@ async function startRecording(isTest=false){
   }
   localChunks=[];if(outroTimer){clearTimeout(outroTimer);outroTimer=null;}
   if(recorder&&recorder.stream)recorder.stream.getTracks().forEach(t=>{if(t.kind==='video'&&t.label.includes('Canvas'))t.stop()});
-  recorder=null;recording=false;paused=false;recordingStarting=false;stoppingRecording=false;legacyCaptureActive=false;outroStartedAt=0;recordElapsedMs=0;recordSegmentStartedAt=0;sessionId=null;activeCaptionSession=null;captionRecognition=null;captionCues=[];captionLastCueEnd=0;captionStopAtMs=null;
+  recorder=null;recording=false;paused=false;recordingStarting=false;stoppingRecording=false;legacyCaptureActive=false;stopRecordingHealth();releaseRecordingWakeLock();pendingChunkWrites=0;chunkStorageFailure=false;outroStartedAt=0;recordElapsedMs=0;recordSegmentStartedAt=0;sessionId=null;activeCaptionSession=null;captionRecognition=null;captionCues=[];captionLastCueEnd=0;captionStopAtMs=null;
   recordBtn.textContent='⏺ Start Recording';recordBtn.classList.remove('danger');recordBtn.classList.add('primary');pauseBtn.textContent='Ⅱ Pause';pauseBtn.disabled=true;stopBtn.disabled=true;cameraBtn.disabled=false;micBtn.disabled=false;screenBtn.disabled=false;cameraSelect.disabled=!cameraStream;micSelect.disabled=!micStream;badge.classList.remove('on');setCanvasQuality();updateControls();restorePresentationOutputRatio();
  };
  try{recorder.start(3000);}
@@ -2395,6 +2466,7 @@ async function startRecording(isTest=false){
  startedAt=Date.now();recordElapsedMs=0;recordSegmentStartedAt=startedAt;recording=true;recordingStarting=false;paused=false;stoppingRecording=false;outroStartedAt=0;if(lowerThirdEnabled.checked){lowerThirdStartedAt=performance.now();lowerThirdRecordingStartedAt=0;}
  recordBtn.textContent='■ End Recording';recordBtn.classList.add('danger');pauseBtn.disabled=false;stopBtn.disabled=false;cameraBtn.disabled=true;micBtn.disabled=true;screenBtn.disabled=true;cameraSelect.disabled=true;micSelect.disabled=true;badge.classList.add('on');timer.textContent='00:00';
  recordTimer=setInterval(()=>{timer.textContent=clock(recordingElapsedMs())},250);
+ startRecordingHealth();maintainRecordingWakeLock();
  if(autoCaptionsEnabled.checked)startCaptionCapture();
  if(isTest){testTimeout=setTimeout(()=>{if(recording)stopRecording();},30000);}
  updateControls();
@@ -2422,7 +2494,7 @@ function stopRecording(){
     // point the user to the recovery shelf where already-saved chunks remain.
     showError('The browser did not complete its recording stop event. Check Recordings & Recovery for the captured chunks, then retry in a fresh browser tab.');
     recording=false;paused=false;recordingStarting=false;stoppingRecording=false;stopWatchdog=null;
-    recordSegmentStartedAt=0;clearInterval(recordTimer);recordTimer=null;
+    recordSegmentStartedAt=0;clearInterval(recordTimer);recordTimer=null;stopRecordingHealth();releaseRecordingWakeLock();
     updateControls();syncStagePresenterDock();
    },12000);
   }catch(error){
@@ -2866,7 +2938,10 @@ $('teleprompterReset').onclick=()=>{stopTeleprompterScroll();teleprompterWindow.
 $('teleprompterSpeed').oninput=()=>{$('teleprompterSpeedValue').textContent=$('teleprompterSpeed').value;saveTeleprompterSettings();};
 $('teleprompterFont').oninput=()=>{$('teleprompterFontValue').textContent=$('teleprompterFont').value+'px';teleprompterWindow.style.fontSize=$('teleprompterFont').value+'px';saveTeleprompterSettings();};
 $('teleprompterUseNotes').onclick=()=>{teleprompterScript.value=$('notes').value;updateTeleprompterText();saveTeleprompterSettings();};
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopTeleprompterScroll();});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){stopTeleprompterScroll();releaseRecordingWakeLock();}
+ else if(recording)maintainRecordingWakeLock();
+});
 window.addEventListener('orientationchange',()=>{if(screen.orientation?.type?.startsWith('landscape'))$('orientationHint').style.display='none';});
 async function toggleStageFullscreen(){
  try{
@@ -3102,7 +3177,7 @@ let noteTimer;
  contextToggle.addEventListener('click',()=>setContextPanelOpen(document.body.classList.contains('context-collapsed')));
  try{setContextPanelOpen(localStorage.getItem('officerlab-context-panel')!=='closed',false);}catch{setContextPanelOpen(true,false);}$('notes').oninput=()=>{clearTimeout(noteTimer);noteTimer=setTimeout(()=>{try{localStorage.setItem('officerlab-lecture-notes',$('notes').value);}catch{}},350);};
 window.addEventListener('beforeunload',e=>{if(recording){e.preventDefault();e.returnValue='';}});
-window.addEventListener('pagehide',()=>{stopDraw();stopTeleprompterScroll();if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());if(micStream)micStream.getTracks().forEach(t=>t.stop());if(screenStream)screenStream.getTracks().forEach(t=>t.stop());if(audioContext)audioContext.close().catch(()=>{});saved.forEach(r=>URL.revokeObjectURL(r.url));slideUrls.forEach(URL.revokeObjectURL);motionGraphics.forEach(releaseMotionGraphic);});
+window.addEventListener('pagehide',()=>{stopRecordingHealth();releaseRecordingWakeLock();stopDraw();stopTeleprompterScroll();if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());if(micStream)micStream.getTracks().forEach(t=>t.stop());if(screenStream)screenStream.getTracks().forEach(t=>t.stop());if(audioContext)audioContext.close().catch(()=>{});saved.forEach(r=>URL.revokeObjectURL(r.url));slideUrls.forEach(URL.revokeObjectURL);motionGraphics.forEach(releaseMotionGraphic);});
 
 const RECORDER_DEFAULTS_KEY='officerlab-recorder-defaults-v1';
 const defaultsStatus=$('defaultsStatus'),saveDefaultsBtn=$('saveDefaultsBtn');
