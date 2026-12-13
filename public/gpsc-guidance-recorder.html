@@ -113,13 +113,6 @@ body.presentation-fullscreen>main>section.card>:not(#stage){display:none!importa
 #stageFsExit{right:12px;top:12px;width:42px;height:42px;min-width:42px;min-height:42px;font-size:25px;background:rgba(150,38,50,.3);border-color:#ff9da588}
 #stageFsSlideNav .fs-jump,#stageFsSlideNav #fsGoSlide{display:none!important}
 #stageFsSlideNav button:disabled{opacity:.32}
-.manual-slide-bar{display:none;position:absolute;right:10px;top:50%;transform:translateY(-50%);z-index:31;flex-direction:column;align-items:center;gap:8px;padding:10px 7px;border:1px solid rgba(255,255,255,.22);border-radius:18px;background:rgba(8,14,25,.22);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);box-shadow:0 4px 18px rgba(0,0,0,.12)}
-#stage:fullscreen .manual-slide-bar{display:flex}
-.manual-slide-bar[hidden]{display:none}
-.manual-slide-bar-label{font-size:10px;font-weight:800;color:#eaf3ff;font-variant-numeric:tabular-nums;white-space:nowrap}
-.manual-slide-bar input{appearance:slider-vertical;-webkit-appearance:slider-vertical;writing-mode:vertical-lr;direction:ltr;width:28px;height:min(46vh,340px);min-height:120px;padding:0;margin:0;accent-color:#65a5ff;touch-action:none;cursor:ns-resize}
-#stage:fullscreen .manual-slide-bar{right:12px;top:50%;z-index:31}
-@media(max-width:650px){.manual-slide-bar{right:5px;padding:8px 4px}.manual-slide-bar input{height:min(42vh,270px);min-height:110px;width:24px}}
 
 #slideAdjustToggle{display:none}
 #stage:fullscreen #slideAdjustToggle{display:grid;place-items:center;position:absolute;right:12px;top:62px;z-index:33;width:42px;height:42px;min-height:42px;padding:0;border-radius:50%;font-size:18px;background:rgba(10,18,30,.42);border:1px solid #ffffff70;color:#fff;box-shadow:0 4px 16px #0005}
@@ -843,9 +836,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       <button id="fsGoSlide" type="button" disabled>Go</button>
       <button id="fsNextSlide" type="button" aria-label="Next slide" title="Next slide" disabled>›</button>
       <button type="button" id="stageFsExit" aria-label="Close presentation" title="Close presentation">×</button>
-    </div>    <div id="manualSlideBar" class="manual-slide-bar" aria-label="Manual vertical slide navigation" title="Drag to move through slides">
-      <span class="manual-slide-bar-label" id="manualSlideBarLabel">1 / 1</span>
-      <input id="manualSlideBarInput" type="range" min="1" max="1" step="1" value="1" aria-label="Select slide">
     </div>
 
     <div class="teleprompter-overlay" id="teleprompterOverlay" hidden>
@@ -2081,9 +2071,6 @@ function syncSlideControls(){
  slideCount.textContent=slides.length?'Slide '+(slideIndex+1)+' / '+slides.length:'No slides loaded';
  slideJump.max=String(Math.max(1,slides.length));slideJump.value=slides.length?String(slideIndex+1):'';
  slideTotal.textContent=String(slides.length);goSlide.disabled=!slides.length;
- const manualBar=$('manualSlideBarInput'),manualLabel=$('manualSlideBarLabel');
- if(manualBar){manualBar.max=String(Math.max(1,slides.length));manualBar.value=String(slides.length?slideIndex+1:1);manualBar.disabled=!slides.length;}
- if(manualLabel)manualLabel.textContent=slides.length?(slideIndex+1)+' / '+slides.length:'0 / 0';
  fsSlideJump.max=String(Math.max(1,slides.length));fsSlideJump.value=slides.length?String(slideIndex+1):'';
  fsSlideTotal.textContent=String(slides.length);fsGoSlide.disabled=!slides.length;
  fsPrevSlide.disabled=!slides.length||slideIndex===0;fsNextSlide.disabled=!slides.length||slideIndex===slides.length-1;
@@ -2969,10 +2956,6 @@ fsPrevSlide.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();
 fsNextSlide.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(slideIndex<slides.length-1)showSlide(slideIndex+1);});
 fsGoSlide.onclick=()=>{const n=Number(fsSlideJump.value);if(Number.isInteger(n)&&n>=1&&n<=slides.length)showSlide(n-1);else showError('Enter a slide number from 1 to '+slides.length+'.');};
 fsSlideJump.addEventListener('keydown',e=>{if(e.key==='Enter')fsGoSlide.click();});
-$('manualSlideBarInput').addEventListener('input',event=>{
- const target=Number(event.currentTarget.value)-1;
- if(Number.isInteger(target)&&target>=0&&target<slides.length&&target!==slideIndex)showSlide(target).catch(error=>showError('Could not open slide: '+(error?.message||String(error))));
-});
 
 pipDragBar.addEventListener('pointerdown',startDrag);
 $('dismissOrientation').onclick=()=>$('orientationHint').remove();
