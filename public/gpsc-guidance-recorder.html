@@ -835,9 +835,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       <input id="slideZoom" type="range" min="55" max="100" step="1" value="100">
       <label for="slideVertical"><span>Vertical position</span><b id="slideVerticalValue">0%</b></label>
       <input id="slideVertical" type="range" min="-25" max="25" step="1" value="0">
-      <label for="slideOpacity"><span>Slide opacity</span><b id="slideOpacityValue">100%</b></label>
-      <input id="slideOpacity" type="range" min="0" max="100" step="1" value="100" aria-label="Presentation slide opacity">
-      <p>Adjust slide transparency independently. Lower opacity lets the presenter and background show through.</p>
+      <label for="manualBarOpacity"><span>Manual vertical bar opacity</span><b id="manualBarOpacityValue">35%</b></label>
+      <input id="manualBarOpacity" type="range" min="0" max="100" step="1" value="35" aria-label="Manual vertical slide bar opacity">
+      <p>Adjust only the transparency of the vertical slide navigation bar.</p>
     </section>
     <div id="stageFsSlideNav" aria-label="Fullscreen slide navigation">
       <button id="fsPrevSlide" type="button" aria-label="Previous slide" title="Previous slide" disabled>‹</button>
@@ -1180,8 +1180,8 @@ try{const savedTeleprompterOpacity=localStorage.getItem('officerlab-teleprompter
 setTeleprompterOpacity(teleprompterOpacity.value);
 teleprompterOpacity.addEventListener('input',()=>setTeleprompterOpacity(teleprompterOpacity.value));
 const fsPrevSlide=$('fsPrevSlide'),fsNextSlide=$('fsNextSlide'),fsSlideJump=$('fsSlideJump'),fsSlideTotal=$('fsSlideTotal'),fsGoSlide=$('fsGoSlide'),stageFsSlideNav=$('stageFsSlideNav'),stageFsControlsToggle=$('stageFsControlsToggle');
-const slideAdjustToggle=$('slideAdjustToggle'),slideAdjustPanel=$('slideAdjustPanel'),slideAdjustReset=$('slideAdjustReset'),slideZoom=$('slideZoom'),slideVertical=$('slideVertical'),slideOpacity=$('slideOpacity'),slideZoomValue=$('slideZoomValue'),slideVerticalValue=$('slideVerticalValue'),slideOpacityValue=$('slideOpacityValue');
-try{const savedZoom=Number(localStorage.getItem('officerlab-slide-zoom')),savedVertical=Number(localStorage.getItem('officerlab-slide-vertical')),savedOpacity=Number(localStorage.getItem('officerlab-slide-opacity'));if(Number.isFinite(savedZoom)&&savedZoom>=55&&savedZoom<=100)slideZoom.value=String(savedZoom);if(Number.isFinite(savedVertical)&&savedVertical>=-25&&savedVertical<=25)slideVertical.value=String(savedVertical);if(Number.isFinite(savedOpacity)&&savedOpacity>=0&&savedOpacity<=100)slideOpacity.value=String(savedOpacity);}catch{}
+const slideAdjustToggle=$('slideAdjustToggle'),slideAdjustPanel=$('slideAdjustPanel'),slideAdjustReset=$('slideAdjustReset'),slideZoom=$('slideZoom'),slideVertical=$('slideVertical'),manualBarOpacity=$('manualBarOpacity'),manualBarOpacityValue=$('manualBarOpacityValue'),slideZoomValue=$('slideZoomValue'),slideVerticalValue=$('slideVerticalValue');
+try{const savedZoom=Number(localStorage.getItem('officerlab-slide-zoom')),savedVertical=Number(localStorage.getItem('officerlab-slide-vertical'));if(Number.isFinite(savedZoom)&&savedZoom>=55&&savedZoom<=100)slideZoom.value=String(savedZoom);if(Number.isFinite(savedVertical)&&savedVertical>=-25&&savedVertical<=25)slideVertical.value=String(savedVertical);}catch{}
 const annotationFab=$('annotationFab'),toolTray=$('toolTray'),pipHandle=$('pipHandle'),pipDragBar=$('pipDragBar');
 const faceSize=$('faceSize'),faceHeight=$('faceHeight'),faceShape=$('faceShape'),faceOpacity=$('faceOpacity'),faceCropEnabled=$('faceCropEnabled'),faceCropZoom=$('faceCropZoom'),faceCropZoomValue=$('faceCropZoomValue'),faceCropX=$('faceCropX'),faceCropXValue=$('faceCropXValue'),faceCropY=$('faceCropY'),faceCropYValue=$('faceCropYValue'),faceCropReset=$('faceCropReset'),fsCameraOpacity=$('fsCameraOpacity'),fsCameraOpacityToggle=$('fsCameraOpacityToggle'),fsCameraOpacityPanel=$('fsCameraOpacityPanel'),fsCameraOpacityValue=$('fsCameraOpacityValue'),safeGuides=$('safeGuides'),mirrorOutput=$('mirrorOutput'),outputRatio=$('outputRatio');
 const lowerThirdName=$('lowerThirdName'),lowerThirdTitle=$('lowerThirdTitle'),lowerThirdPosition=$('lowerThirdPosition'),lowerThirdEnabled=$('lowerThirdEnabled');
@@ -1408,7 +1408,6 @@ function coverCameraFrame(ctx,video,x,y,w,h,mirror=false){
  ctx.save();
  if(mirror){ctx.translate(x+w,y);ctx.scale(-1,1);ctx.drawImage(video,sx,sy,sw,sh,0,0,w,h);}
  else ctx.drawImage(video,sx,sy,sw,sh,x,y,w,h);
- ctx.restore();
 }
 function contain(ctx,source,x,y,w,h){
  if(!source)return;
@@ -1475,8 +1474,6 @@ const KEN_BURNS_PRESETS=[
 ];
 function drawSlideWithMode(ctx,source,x,y,w,h,motionMultiplier=null){
  if(slides[slideIndex]?.kind==='pdf'){ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';}
- ctx.save();
- ctx.globalAlpha*=Math.max(0,Math.min(100,Number(slideOpacity?.value??100))/100);
  const mode=slideDisplayMode.value;
  let zoom=Math.max(.55,Math.min(1,Number(slideZoom.value)/100||1)),panX=0,panY=0;
  if(motionMultiplier===null&&slideMotionEnabled.checked&&slides[slideIndex]?.kind==='image'&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
@@ -2895,11 +2892,18 @@ function saveSlideAdjustments(){
  slideMotionStartedAt=performance.now();
  slideZoomValue.textContent=slideZoom.value+'%';
  const y=Number(slideVertical.value);slideVerticalValue.textContent=(y>0?'+':'')+y+'%';
- slideOpacityValue.textContent=slideOpacity.value+'%';
- try{localStorage.setItem('officerlab-slide-zoom',slideZoom.value);localStorage.setItem('officerlab-slide-vertical',slideVertical.value);localStorage.setItem('officerlab-slide-opacity',slideOpacity.value);}catch{}
+ try{localStorage.setItem('officerlab-slide-zoom',slideZoom.value);localStorage.setItem('officerlab-slide-vertical',slideVertical.value);}catch{}
  syncVisuals();
 }
-[slideZoom,slideVertical,slideOpacity].forEach(el=>el.addEventListener('input',saveSlideAdjustments));
+[slideZoom,slideVertical].forEach(el=>el.addEventListener('input',saveSlideAdjustments));
+function saveManualBarOpacity(){
+ const value=Math.max(0,Math.min(100,Number(manualBarOpacity.value)||0));
+ manualBarOpacityValue.textContent=value+'%';
+ const bar=$('manualSlideBar');if(bar)bar.style.opacity=String(value/100);
+ try{localStorage.setItem('officerlab-manual-slide-bar-opacity',String(value));}catch{}
+}
+try{const savedBarOpacity=localStorage.getItem('officerlab-manual-slide-bar-opacity');if(savedBarOpacity!==null&&Number.isFinite(Number(savedBarOpacity)))manualBarOpacity.value=String(Math.max(0,Math.min(100,Number(savedBarOpacity))));}catch{}
+manualBarOpacity.addEventListener('input',saveManualBarOpacity);saveManualBarOpacity();
 slideAdjustToggle.onclick=()=>{
  const open=slideAdjustPanel.hidden;
  slideAdjustPanel.hidden=!open;
@@ -2907,7 +2911,7 @@ slideAdjustToggle.onclick=()=>{
  slideAdjustToggle.setAttribute('aria-expanded',String(open));
  slideAdjustToggle.textContent=open?'↕':'×';
 };
-slideAdjustReset.onclick=()=>{slideZoom.value='100';slideVertical.value='0';slideOpacity.value='100';saveSlideAdjustments();};
+slideAdjustReset.onclick=()=>{slideZoom.value='100';slideVertical.value='0';manualBarOpacity.value='35';saveSlideAdjustments();saveManualBarOpacity();};
 saveSlideAdjustments();
 prevSlide.onclick=()=>showSlide(slideIndex-1);nextSlide.onclick=()=>showSlide(slideIndex+1);
 verticalScrollNavigationEnabled.checked=localStorage.getItem('officerlab-vertical-scroll-navigation')==='1';
