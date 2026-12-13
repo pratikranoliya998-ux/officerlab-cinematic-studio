@@ -1017,7 +1017,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <summary><span class="compartment-number">03</span><span><strong>Presentation &amp; slide effects</strong><small>Upload slides, transitions and lesson pacing</small></span><span class="compartment-chevron">⌄</span></summary><div class="compartment-body">
   <div class="slide-panel">
     <h2 style="margin-bottom:8px">Presentation slides</h2>
-    <div class="slide-top"><input id="slidesInput" type="file" accept="application/pdf,image/*" multiple><span class="small">PDF in HD · Images supported · PPT/PPTX: export to PDF first</span></div>
+    <div class="slide-top"><input id="slidesInput" type="file" accept="application/pdf,.pdf,image/*" multiple><span class="small">PDF in HD · Images supported · PPT/PPTX: export to PDF first</span></div>
     <div class="slide-nav"><span id="slideCount" class="slide-count">No slides loaded</span><button id="clearSlides" disabled>Clear slides</button></div>
     <div class="slide-animation-options" style="margin-top:8px">
       <label class="check"><input id="verticalScrollNavigationEnabled" type="checkbox"> Vertical scroll navigation</label>
@@ -2010,6 +2010,33 @@ function stopScreen(){
  if(screenAudioSource){try{screenAudioSource.disconnect()}catch{}screenAudioSource=null;}if(screenGain){try{screenGain.disconnect()}catch{}screenGain=null;}
  screenBtn.textContent='🖥 Share Screen';syncVisuals();updateScreenShareHint();
 }
+async function ensurePdfJs(){
+ if(window.pdfjsLib)return window.pdfjsLib;
+ const sources=[
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+  'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
+  'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.min.js'
+ ];
+ for(const src of sources){
+  try{await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=src;script.async=true;script.onload=resolve;script.onerror=()=>reject(new Error('PDF library source unavailable'));document.head.appendChild(script);});if(window.pdfjsLib)return window.pdfjsLib;}catch{}
+ }
+ throw new Error('PDF viewer could not load. Check internet access and reload the Recorder.');
+}
+async function openPdfFile(file){
+ const pdfjs=await ensurePdfJs(),data=await file.arrayBuffer();
+ const workers=[
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
+  'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js',
+  'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js'
+ ];
+ let lastError=null;
+ for(const worker of workers){
+  try{pdfjs.GlobalWorkerOptions.workerSrc=worker;return await pdfjs.getDocument({data:data.slice(0)}).promise;}
+  catch(error){lastError=error;}
+ }
+ try{pdfjs.GlobalWorkerOptions.workerSrc=workers[0];return await pdfjs.getDocument({data:data.slice(0),disableWorker:true}).promise;}
+ catch(error){throw new Error('PDF could not be opened: '+(error?.message||lastError?.message||String(error)));}
+}
 async function loadSlides(files){
  clearError();slideLoadVersion++;clearSlideTransition();slides=[];slideSource=null;slideUrls.forEach(URL.revokeObjectURL);slideUrls=[];pdfDoc=null;
  const selected=[...files];if(!selected.length){syncSlideControls();syncVisuals();return;}
@@ -2017,9 +2044,7 @@ async function loadSlides(files){
   const pdf=selected.filter(f=>f.type==='application/pdf'||f.name.toLowerCase().endsWith('.pdf'));
   if(pdf.length){
    if(selected.length!==1)throw new Error('Upload one PDF at a time, or select multiple slide images.');
-   if(!window.pdfjsLib)throw new Error('PDF.js did not load. Check your internet connection and reload.');
-   pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-   pdfDoc=await pdfjsLib.getDocument({data:await pdf[0].arrayBuffer()}).promise;slides=Array.from({length:pdfDoc.numPages},(_,i)=>({kind:'pdf',page:i+1}));
+   pdfDoc=await openPdfFile(pdf[0]);slides=Array.from({length:pdfDoc.numPages},(_,i)=>({kind:'pdf',page:i+1}));
   }else{
    const imgs=selected.filter(f=>f.type.startsWith('image/')).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'}));
    if(!imgs.length)throw new Error('Choose a PDF or slide images.');
