@@ -840,6 +840,17 @@ select:focus,textarea:focus,input:focus-visible{border-color:#76b5ff;box-shadow:
 #stageFsExit{background:rgba(164,48,62,.58);border-color:rgba(255,160,168,.65)}
 @media(prefers-reduced-motion:reduce){button{transition:none}}
 
+
+/* OfficerLab signature intro/outro audio controls */
+.brand-sound-panel{margin-top:14px;padding:14px 15px;border:1px solid rgba(188,211,240,.2);border-radius:13px;background:linear-gradient(145deg,rgba(20,34,54,.78),rgba(7,15,28,.78));box-shadow:0 10px 28px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.06);-webkit-backdrop-filter:blur(18px) saturate(145%);backdrop-filter:blur(18px) saturate(145%)}
+.brand-sound-panel>.check{font-weight:750;color:#edf4ff}
+.brand-sound-controls{display:grid;grid-template-columns:minmax(120px,1fr) minmax(160px,1.2fr) auto;align-items:center;gap:10px;margin-top:10px}
+.brand-sound-controls>label{font-size:11px;color:#c6d3e5}.brand-sound-controls>label b{color:#e4bd77;margin-left:6px;font-variant-numeric:tabular-nums}
+.brand-sound-controls input[type=range]{width:100%;accent-color:#d9ad63;touch-action:pan-x}
+#brandSoundPreview{min-height:36px;padding:7px 12px;border-radius:9px;border:1px solid rgba(223,185,119,.45);background:linear-gradient(135deg,rgba(177,127,55,.24),rgba(29,54,83,.62));color:#f5dcae;font-size:11px;white-space:nowrap}
+#brandSoundStatus{grid-column:1/-1;color:#91a3bb;font-size:10px;line-height:1.5}
+@media(max-width:650px){.brand-sound-controls{grid-template-columns:1fr 1fr}.brand-sound-controls>label{grid-column:1}.brand-sound-controls input[type=range]{grid-column:2;grid-row:1}#brandSoundPreview{grid-column:1/-1;width:100%;white-space:normal}}
+
 </style>
 </head>
 <body>
@@ -1067,6 +1078,16 @@ select:focus,textarea:focus,input:focus-visible{border-color:#76b5ff;box-shadow:
           <div class="field"><label for="outroCardSubtitle">Subtitle</label><input id="outroCardSubtitle" type="text" maxlength="100" value="Subscribe for more learning"></div>
         </div>
       </div>
+
+      <div class="brand-sound-panel" id="brandSoundPanel">
+        <label class="check"><input id="brandSoundEnabled" type="checkbox" checked> Add signature sound to intro &amp; outro</label>
+        <div class="brand-sound-controls">
+          <label for="brandSoundVolume">Sound level <b id="brandSoundVolumeVal">32%</b></label>
+          <input id="brandSoundVolume" type="range" min="0" max="100" step="1" value="32">
+          <button type="button" id="brandSoundPreview">♫ Preview OfficerLab signature sound</button>
+          <span id="brandSoundStatus" role="status" aria-live="polite">A soft, original cinematic chime plays with the opening and closing cards.</span>
+        </div>
+      </div>
       <p class="brand-card-note">Cards use your Brand Kit logo, colours and font. The opening card plays at the start; the closing card plays after you press Stop. Both are included in the saved video.</p>
     </div>
     <label class="check lower-third-enable"><input id="lowerThirdEnabled" type="checkbox"> Show on preview and include in recording</label>
@@ -1250,6 +1271,7 @@ const lowerThirdAnimation=$('lowerThirdAnimation'),lowerThirdSize=$('lowerThirdS
 const brandAccent=$('brandAccent'),brandPanel=$('brandPanel'),brandFont=$('brandFont'),brandLogoFile=$('brandLogoFile'),brandLogoRemove=$('brandLogoRemove'),brandLogoStatus=$('brandLogoStatus');
 const watermarkEnabled=$('watermarkEnabled'),watermarkText=$('watermarkText'),watermarkPosition=$('watermarkPosition'),watermarkOpacity=$('watermarkOpacity'),watermarkOpacityValue=$('watermarkOpacityValue');
 const introCardEnabled=$('introCardEnabled'),introCardDuration=$('introCardDuration'),introCardTitle=$('introCardTitle'),introCardSubtitle=$('introCardSubtitle'),outroCardEnabled=$('outroCardEnabled'),outroCardDuration=$('outroCardDuration'),outroCardTitle=$('outroCardTitle'),outroCardSubtitle=$('outroCardSubtitle');
+const brandSoundEnabled=$('brandSoundEnabled'),brandSoundVolume=$('brandSoundVolume'),brandSoundVolumeVal=$('brandSoundVolumeVal'),brandSoundPreview=$('brandSoundPreview'),brandSoundStatus=$('brandSoundStatus');
 let brandLogoDataUrl='',brandLogoImage=null,brandLogoVersion=0;
 const recList=$('recList'),empty=$('empty'),recoveryList=$('recoveryList');
 const dataSaver=$('dataSaver'),wifiOnlyDownloads=$('wifiOnlyDownloads');
@@ -1389,7 +1411,7 @@ function updateControls(){
  else if(mode==='screen-camera'&&!cameraStream)startReason='Start Camera first, then share screen or upload slides.';
  else if(mode==='screen-camera'&&!screenStream&&!slides.length)startReason='Share Screen or upload PDF / image slides first.';
  recordBtn.title=recording?(stoppingRecording?'Finalizing MP4 recording…':'Click to end recording'):recordingStarting?'Preparing MP4 recording…':(startReason||'Start MP4 recording');
- autoCaptionsEnabled.disabled=recording||recordingStarting;captionLanguage.disabled=recording||recordingStarting;[introCardEnabled,introCardDuration,introCardTitle,introCardSubtitle,outroCardEnabled,outroCardDuration,outroCardTitle,outroCardSubtitle].forEach(el=>el.disabled=recording||recordingStarting||stoppingRecording);
+ autoCaptionsEnabled.disabled=recording||recordingStarting;captionLanguage.disabled=recording||recordingStarting;[introCardEnabled,introCardDuration,introCardTitle,introCardSubtitle,outroCardEnabled,outroCardDuration,outroCardTitle,outroCardSubtitle].forEach(el=>el.disabled=recording||recordingStarting||stoppingRecording);[brandSoundEnabled,brandSoundVolume,brandSoundPreview].forEach(el=>el.disabled=recording||recordingStarting||stoppingRecording);
  cameraBtn.disabled=recording||recordingStarting;micBtn.disabled=recording||recordingStarting;screenBtn.disabled=recording||recordingStarting||(!screenStream&&!screenShareCapability().supported);updateScreenShareHint();screenBtn.title=screenStream?'Stop the active screen share':screenShareCapability().message;$('cameraSwitchBtn').disabled=recording||recordingStarting||!cameraStream;
  $('muteBtn').disabled=!micStream;
  $('cameraBtn').textContent=cameraStream?'⏹ Stop Camera':'📷 Start Camera';
@@ -1959,6 +1981,54 @@ async function createAudioGraph(){
  audioContext=new AC();audioDestination=audioContext.createMediaStreamDestination();micAnalyser=audioContext.createAnalyser();micAnalyser.fftSize=512;
  if(meterRAF)cancelAnimationFrame(meterRAF);drawMicMeter();
 }
+
+function scheduleOfficerLabSting(targetContext,destination,level,startAt){
+ const master=targetContext.createGain(),volume=Math.max(0,Math.min(1,Number(level)||0))*.42;
+ master.gain.setValueAtTime(volume,startAt);master.connect(destination);
+ // Original G-major brand motif: a warm pad, rising bell-like notes and a soft shimmer.
+ const notes=[
+  {f:196,t:0,d:1.85,g:.045,w:'sine'},
+  {f:246.94,t:0,d:1.85,g:.035,w:'sine'},
+  {f:293.66,t:0,d:1.85,g:.032,w:'sine'},
+  {f:392,t:.10,d:.52,g:.11,w:'triangle'},
+  {f:493.88,t:.43,d:.52,g:.105,w:'triangle'},
+  {f:587.33,t:.77,d:.62,g:.115,w:'triangle'},
+  {f:783.99,t:1.13,d:.72,g:.095,w:'sine'},
+  {f:987.77,t:1.48,d:.86,g:.065,w:'sine'},
+  {f:1174.66,t:1.76,d:1.0,g:.042,w:'sine'},
+  {f:1567.98,t:1.95,d:.72,g:.018,w:'sine'}
+ ];
+ notes.forEach(note=>{
+  const oscillator=targetContext.createOscillator(),envelope=targetContext.createGain();
+  oscillator.type=note.w;oscillator.frequency.setValueAtTime(note.f,startAt+note.t);
+  envelope.gain.setValueAtTime(.0001,startAt+note.t);
+  envelope.gain.linearRampToValueAtTime(note.g,startAt+note.t+.045);
+  envelope.gain.setValueAtTime(note.g,startAt+note.t+Math.max(.06,note.d-.22));
+  envelope.gain.exponentialRampToValueAtTime(.0001,startAt+note.t+note.d);
+  oscillator.connect(envelope);envelope.connect(master);
+  oscillator.start(startAt+note.t);oscillator.stop(startAt+note.t+note.d+.04);
+ });
+ master.gain.setValueAtTime(volume,startAt+1.9);
+ master.gain.linearRampToValueAtTime(.0001,startAt+2.75);
+}
+function playRecordingBrandSting(){
+ if(!brandSoundEnabled.checked||!audioContext||!audioDestination)return;
+ const start=()=>scheduleOfficerLabSting(audioContext,audioDestination,Number(brandSoundVolume.value)/100,audioContext.currentTime+.06);
+ if(audioContext.state==='running')start();else audioContext.resume().then(start).catch(()=>{});
+}
+async function previewOfficerLabSting(){
+ if(recording||recordingStarting){brandSoundStatus.textContent='Sound preview is unavailable while recording.';return;}
+ const AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC){brandSoundStatus.textContent='This browser does not support Web Audio.';return;}
+ let previewContext;
+ try{
+  previewContext=new AC();await previewContext.resume();
+  scheduleOfficerLabSting(previewContext,previewContext.destination,Number(brandSoundVolume.value)/100,previewContext.currentTime+.08);
+  brandSoundStatus.textContent='Playing the OfficerLab signature chime.';
+  window.setTimeout(()=>previewContext.close().catch(()=>{}),3400);
+ }catch(error){previewContext?.close().catch(()=>{});brandSoundStatus.textContent='Audio preview failed: '+(error?.message||String(error));}
+}
+
 async function connectMic(){
  if(!micStream)return;
  await createAudioGraph();if(!audioContext)return;
@@ -2489,7 +2559,7 @@ async function startRecording(isTest=false){
  if(useLegacy){recordingStarting=true;updateControls();setConversionNotice('Checking the OfficerLab MP4 conversion service…');const ready=await checkLegacyConverter();setConversionNotice('');if(!ready){recordingStarting=false;updateControls();showError('This older browser needs the OfficerLab MP4 conversion service, but the service is not ready. Please retry when the render worker is available. No WebM file will be offered.');return;}}
  recordingStarting=true;updateControls();
  await prepareLongRecordingStorage(useLegacy);
- try{if(micStream)await connectMic();if(screenStream&&screenStream.getAudioTracks().length)await connectScreenAudio();if(audioContext)await audioContext.resume();}catch(e){recordingStarting=false;updateControls();showError('Audio could not be prepared: '+e.message);return;}
+ try{if(micStream)await connectMic();if(screenStream&&screenStream.getAudioTracks().length)await connectScreenAudio();if(brandSoundEnabled.checked&&(introCardEnabled.checked||outroCardEnabled.checked))await createAudioGraph();if(audioContext)await audioContext.resume();}catch(e){recordingStarting=false;updateControls();showError('Audio could not be prepared: '+e.message);return;}
  try{await runRecordCountdown();}catch(e){recordingStarting=false;updateControls();showError('Recording countdown failed: '+(e?.message||String(e)));return;}
  legacyCaptureActive=useLegacy;setCanvasQuality();if(!drawRAF)startDraw();
  let videoCapture,output;
@@ -2574,7 +2644,7 @@ async function startRecording(isTest=false){
   showError('MP4 recording could not start: '+detail+'. Run Device / Browser Compatibility and confirm that this PC browser supports MP4 MediaRecorder.');
   return;
  }
- startedAt=Date.now();recordElapsedMs=0;recordSegmentStartedAt=startedAt;recording=true;recordingStarting=false;paused=false;stoppingRecording=false;outroStartedAt=0;if(lowerThirdEnabled.checked){lowerThirdStartedAt=performance.now();lowerThirdRecordingStartedAt=0;}
+ startedAt=Date.now();recordElapsedMs=0;recordSegmentStartedAt=startedAt;recording=true;recordingStarting=false;paused=false;stoppingRecording=false;outroStartedAt=0;if(lowerThirdEnabled.checked){lowerThirdStartedAt=performance.now();lowerThirdRecordingStartedAt=0;}if(brandSoundEnabled.checked&&introCardEnabled.checked)playRecordingBrandSting();
  recordBtn.textContent='■ End Recording';recordBtn.classList.add('danger');pauseBtn.disabled=false;stopBtn.disabled=false;cameraBtn.disabled=true;micBtn.disabled=true;screenBtn.disabled=true;cameraSelect.disabled=true;micSelect.disabled=true;badge.classList.add('on');timer.textContent='00:00';
  recordTimer=setInterval(()=>{timer.textContent=clock(recordingElapsedMs())},250);
  startRecordingHealth();maintainRecordingWakeLock();
@@ -2614,7 +2684,7 @@ function stopRecording(){
   }
  };
  if(outroCardEnabled.checked){
-  outroStartedAt=performance.now();const duration=Math.max(2,Math.min(5,Number(outroCardDuration.value)||3));
+  outroStartedAt=performance.now();if(brandSoundEnabled.checked)playRecordingBrandSting();const duration=Math.max(2,Math.min(5,Number(outroCardDuration.value)||3));
   stopCaptionCapture();
   outroTimer=setTimeout(finish,duration*1000);
  }else finish();
@@ -3232,6 +3302,26 @@ function restoreBrandCardSettings(){
 }
 [introCardEnabled,introCardDuration,introCardTitle,introCardSubtitle,outroCardEnabled,outroCardDuration,outroCardTitle,outroCardSubtitle].forEach(el=>el.addEventListener(el.tagName==='INPUT'?'input':'change',saveBrandCardSettings));
 restoreBrandCardSettings();
+
+const BRAND_SOUND_STORAGE={enabled:'officerlab-brand-sound-enabled',volume:'officerlab-brand-sound-volume'};
+function saveBrandSoundSettings(){
+ try{localStorage.setItem(BRAND_SOUND_STORAGE.enabled,brandSoundEnabled.checked?'1':'0');localStorage.setItem(BRAND_SOUND_STORAGE.volume,brandSoundVolume.value);}catch{}
+ brandSoundVolumeVal.textContent=brandSoundVolume.value+'%';
+ brandSoundStatus.textContent=brandSoundEnabled.checked?'Signature chime will play with enabled intro and outro cards.':'Signature chime is off. Your microphone and system audio remain unchanged.';
+}
+function restoreBrandSoundSettings(){
+ try{
+  const enabled=localStorage.getItem(BRAND_SOUND_STORAGE.enabled),volume=Number(localStorage.getItem(BRAND_SOUND_STORAGE.volume));
+  brandSoundEnabled.checked=enabled===null?true:enabled==='1';
+  if(Number.isFinite(volume)&&volume>=0&&volume<=100)brandSoundVolume.value=String(volume);
+ }catch{}
+ saveBrandSoundSettings();
+}
+brandSoundEnabled.addEventListener('change',saveBrandSoundSettings);
+brandSoundVolume.addEventListener('input',saveBrandSoundSettings);
+brandSoundPreview.addEventListener('click',previewOfficerLabSting);
+restoreBrandSoundSettings();
+
 try{const savedCaptionLanguage=localStorage.getItem('officerlab-caption-language');if(['gu-IN','en-IN','hi-IN'].includes(savedCaptionLanguage))captionLanguage.value=savedCaptionLanguage;}catch{}
 if(!captionSupportAvailable())updateCaptionStatus('Automatic speech recognition is not available in this browser. Recording continues normally; add a transcript manually.');
 else updateCaptionStatus('Optional live captions. Browser support and language accuracy vary; recognition may use the browser or platform speech service.');
